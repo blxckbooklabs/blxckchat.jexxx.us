@@ -207,6 +207,25 @@ const HEADER_KEYS: Record<Provider, string> = {
   kingdom: 'x-kingdom-key',
 };
 
+/** Signed-in BLXCKCHAT is platform-native only (xAI + Venice). */
+const NATIVE_PROVIDERS: Provider[] = ['grok', 'venice'];
+
+const NON_CHAT_MODEL_RE =
+  /image|imagine|video|audio|tts|whisper|embed|realtime|voice|flux|sdxl|upscale|vision-only|edit|transcri/i;
+
+function isChatModelId(modelId: string): boolean {
+  return Boolean(modelId) && !NON_CHAT_MODEL_RE.test(modelId);
+}
+
+function nativeModelChoices(provider: Provider, currentModel?: string): string[] {
+  const curated = PROVIDERS[provider].models.filter(isChatModelId);
+  const current =
+    currentModel && isChatModelId(currentModel) && !curated.includes(currentModel)
+      ? [currentModel]
+      : [];
+  return [...current, ...curated];
+}
+
 export default function ChatInterface() {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -590,14 +609,23 @@ const [globalContext, setGlobalContext] = useState("");
         const p = pKey as Provider;
         if (!PROVIDERS[p]) return;
         const row = cached[p];
-        const cachedModels = Array.isArray(row.availableModels) ? row.availableModels : [];
-        const availableModels = cachedModels.length > 0 ? cachedModels : PROVIDERS[p].models;
-        const isValidModel = availableModels.includes(row.model);
+        const cachedModels = Array.isArray(row.availableModels)
+          ? row.availableModels.filter(isChatModelId)
+          : [];
+        // Native providers keep curated chat models only (ignore polluted dynamic lists)
+        const availableModels = NATIVE_PROVIDERS.includes(p)
+          ? nativeModelChoices(p, row.model)
+          : cachedModels.length > 0
+            ? cachedModels
+            : PROVIDERS[p].models.filter(isChatModelId);
+        const preferredModel =
+          row.model && isChatModelId(row.model) ? row.model : PROVIDERS[p].defaultModel;
+        const isValidModel = availableModels.includes(preferredModel);
         next[p] = {
           ...next[p],
           ...row,
           availableModels,
-          model: isValidModel ? row.model : PROVIDERS[p].defaultModel,
+          model: isValidModel ? preferredModel : PROVIDERS[p].defaultModel,
         };
       });
 
@@ -1293,6 +1321,18 @@ const [globalContext, setGlobalContext] = useState("");
   const provider = PROVIDERS[activeProvider];
   const isNativeProvider = activeProvider === 'grok' || activeProvider === 'venice';
   const isConfigured = activeProvider === 'bonsai' || activeProvider === 'kingdom' || !!providersConfig[activeProvider].apiKey || (isSignedIn && isNativeProvider);
+  const headerProviders: Provider[] = isSignedIn
+    ? NATIVE_PROVIDERS
+    : (Object.keys(PROVIDERS) as Provider[]).filter(
+        (p) => !(isHttps && (p === 'ollama' || p === 'bonsai')),
+      );
+  const headerModels =
+    isSignedIn && isNativeProvider
+      ? nativeModelChoices(activeProvider, providersConfig[activeProvider].model)
+      : (providersConfig[activeProvider].availableModels.length > 0
+          ? providersConfig[activeProvider].availableModels
+          : PROVIDERS[activeProvider].models
+        ).filter(isChatModelId);
 
   return (
     <>
@@ -1316,9 +1356,9 @@ const [globalContext, setGlobalContext] = useState("");
         />
 
         <div className="flex-1 flex flex-col min-w-0 h-full relative border-l border-border/50">
-          {/* Header */}
+          {/* Header — high z so model menu paints above the message stream */}
           <motion.div
-            className="p-4 border-b border-border bg-surface/50 backdrop-blur"
+            className="relative z-40 p-4 border-b border-border bg-surface/50 backdrop-blur"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
@@ -1349,7 +1389,7 @@ const [globalContext, setGlobalContext] = useState("");
                     type="button"
                     onClick={() => setIsHeaderModelMenuOpen((v) => !v)}
                     className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs bg-accent/15 text-accent border border-accent/35 hover:bg-accent/25 transition-colors max-w-[260px]"
-                    title="Switch AI provider or model"
+                    title={isSignedIn ? "Switch native AI provider or model" : "Switch AI provider or model"}
                   >
                     <span className={`inline-block w-2 h-2 rounded-full bg-gradient-to-r ${provider.color} shrink-0`} />
                     <span className="font-medium truncate">{provider.name}</span>
@@ -1359,10 +1399,10 @@ const [globalContext, setGlobalContext] = useState("");
                   </button>
 
                   {isHeaderModelMenuOpen && (
-                    <div className="absolute left-0 top-full mt-2 w-80 max-w-[90vw] rounded-2xl border border-border bg-surface/95 backdrop-blur-xl shadow-2xl p-3 z-50">
+                    <div className="absolute left-0 top-full mt-2 w-80 max-w-[90vw] rounded-2xl border border-border bg-surface shadow-2xl p-3 z-[100]">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-                          Quick Model Switcher
+                          {isSignedIn ? "Native AI" : "Quick Model Switcher"}
                         </span>
                         <button
                           type="button"
@@ -1372,41 +1412,50 @@ const [globalContext, setGlobalContext] = useState("");
                           }}
                           className="text-[11px] text-accent hover:underline"
                         >
-                          API Keys →
+                          {isSignedIn ? "AI Settings →" : "API Keys →"}
                         </button>
                       </div>
+                      {isSignedIn && (
+                        <p className="text-[11px] text-muted mb-2 leading-relaxed">
+                          Platform-native Grok + Venice. BYOK stays in JEXXXUS | CLI.
+                        </p>
+                      )}
                       <div className="flex flex-wrap gap-1.5 mb-2.5">
-                        {(Object.keys(PROVIDERS) as Provider[])
-                          .filter((p) => !(isHttps && (p === 'ollama' || p === 'bonsai')))
-                          .map((p) => {
-                            const hasKey = p === 'bonsai' || p === 'kingdom' || !!providersConfig[p].apiKey;
-                            const isCurrent = p === activeProvider;
-                            return (
-                              <button
-                                key={p}
-                                type="button"
-                                onClick={() => {
-                                  persistConfig(p, providersConfig);
-                                }}
-                                className={`px-2 py-1 rounded-lg text-[11px] border transition-colors ${
-                                  isCurrent
-                                    ? 'bg-accent/20 border-accent text-accent font-semibold'
-                                    : hasKey
-                                      ? 'bg-background/60 border-border text-foreground hover:border-accent/40'
-                                      : 'bg-background/30 border-border/50 text-muted hover:text-foreground'
-                                }`}
-                              >
-                                {PROVIDERS[p].name.split(' ')[0]}
-                                {hasKey ? '' : ' · key'}
-                              </button>
-                            );
-                          })}
+                        {headerProviders.map((p) => {
+                          const isNative = NATIVE_PROVIDERS.includes(p);
+                          const hasKey =
+                            isNative ||
+                            p === 'bonsai' ||
+                            p === 'kingdom' ||
+                            !!providersConfig[p].apiKey;
+                          const isCurrent = p === activeProvider;
+                          return (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => {
+                                persistConfig(p, providersConfig);
+                              }}
+                              className={`px-2 py-1 rounded-lg text-[11px] border transition-colors ${
+                                isCurrent
+                                  ? 'bg-accent/20 border-accent text-accent font-semibold'
+                                  : hasKey
+                                    ? 'bg-background/60 border-border text-foreground hover:border-accent/40'
+                                    : 'bg-background/30 border-border/50 text-muted hover:text-foreground'
+                              }`}
+                            >
+                              {isNative
+                                ? p === 'grok'
+                                  ? 'Grok'
+                                  : 'Venice'
+                                : PROVIDERS[p].name.split(' ')[0]}
+                              {!isSignedIn && !hasKey ? ' · key' : ''}
+                            </button>
+                          );
+                        })}
                       </div>
                       <div className="max-h-48 overflow-y-auto space-y-1 pr-1 slim-scrollbar">
-                        {(providersConfig[activeProvider].availableModels.length > 0
-                          ? providersConfig[activeProvider].availableModels
-                          : PROVIDERS[activeProvider].models
-                        ).map((modelId) => {
+                        {headerModels.map((modelId) => {
                           const selected = providersConfig[activeProvider].model === modelId;
                           return (
                             <button
@@ -1952,7 +2001,7 @@ const [globalContext, setGlobalContext] = useState("");
               const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
               isNearBottomRef.current = distanceFromBottom < 100;
             }}
-            className="flex-1 overflow-y-auto p-4 space-y-4"
+            className="relative z-0 flex-1 overflow-y-auto p-4 space-y-4"
           >
           {messages.length === 0 && (
             <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center px-4 py-8 max-w-xl mx-auto">
