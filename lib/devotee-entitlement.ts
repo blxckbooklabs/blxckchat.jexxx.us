@@ -70,6 +70,7 @@ export async function resolveUserPlan(userId: string): Promise<JexxxusPlan> {
  */
 export async function resolveNativeBlxckchatPlan(
   userId: string,
+  preferredProvider?: "grok" | "venice" | null,
 ): Promise<NativeBlxckchatRoutePlan | null> {
   const xaiKey = getXaiServerKey();
   const veniceKey = getVeniceServerKey();
@@ -85,7 +86,9 @@ export async function resolveNativeBlxckchatPlan(
       : Promise.resolve(""),
   ]);
 
-  if (xaiKey) {
+  const preferVenice = preferredProvider === "venice" && Boolean(veniceKey);
+
+  if (!preferVenice && xaiKey) {
     return {
       primary: { provider: "grok", model: grokModel, apiKey: xaiKey },
       fallback: veniceKey
@@ -96,7 +99,9 @@ export async function resolveNativeBlxckchatPlan(
 
   return {
     primary: { provider: "venice", model: veniceModel, apiKey: veniceKey },
-    fallback: null,
+    fallback: xaiKey
+      ? { provider: "grok", model: grokModel, apiKey: xaiKey }
+      : null,
   };
 }
 

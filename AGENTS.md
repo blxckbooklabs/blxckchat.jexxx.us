@@ -11,18 +11,20 @@ Owned by the JEXXXUS Ecosystem team (Supreme Authority).
 ## 3. Local Contracts
 
 - **Framework**: Built on Next.js 16.1.6, React 19.2.4, Motion 12.34.3, and Tailwind CSS v4.2.0.
-- **AI Providers & Models**: Supports 25+ models across 10 providers: GPT (OpenAI), Claude (Anthropic), Gemini (Google), Grok (xAI), Kimi (Moonshot), Groq, OpenRouter, Ollama (Local), Bonsai (Local), and Hugging Face (Kingdom).
+- **AI Providers & Models**: Platform-native AI is the default for signed-in users: **xAI Grok** (`XAI_API` / `XAI_API_KEY`, default `grok-4-fast`) with **Venice AI** (`VENICE_AI_API` / `VENICE_API_KEY`, default `zai-org-glm-5-2`) as native fallback. Server keys only; users never enter one. BYOK (25+ models across 10 providers) remains available in JEXXXUS | CLI for power users, not in the signed-in web UI.
 - **Authentication**: Clerk OAuth with Vercel Edge runtime compatibility. Sharing session cookies automatically across `*.jexxx.us` subdomains.
 - **Database Schema**: Chat history and project domains are stored in public schema tables:
   - `public.blxckchat_projects`
   - `public.blxckchat_chats`
   - `public.blxckchat_user_settings` (for BYOK settings persistence)
-- **Monetization**: Unified 2-tier JEXXXUS model: **Free Forever (\$0)** → **Devotee (\$27/mo, all-inclusive stack)** with platform-native xAI Grok inference via `lib/devotee-entitlement.ts` (grandfathers legacy Mistress/Concu-bae-bae/Mid-Wife tiers; BYOK still supported as optional override).
-- **Ecosystem Integration**: Vendors `jexxxus-cli` under `vendor/jexxxus-cli` for runtime imports inside `/api/agent` and `/api/mini/agent` (Kingdom Agent: VEIL, TV, Bible, Law, Docs, signed-in vault CRUD). Run `scripts/sync-vendor-cli.sh` to keep CLI runtime in parity. Mini uses Bearer JWT + server-side BYOK; full chat uses cookie session + client BYOK headers.
+- **Monetization**: Unified 2-tier JEXXXUS model: **Free Forever (\$0)** → **Devotee (\$27/mo, all-inclusive stack)** with platform-native xAI Grok + Venice AI inference via `lib/devotee-entitlement.ts` (`DEVOTEE_PRICE_USD = 27`; grandfathers legacy Mistress/Concu-bae-bae/Mid-Wife tiers; BYOK is CLI-only).
+- **Ecosystem Integration**: Vendors `jexxxus-cli` under `vendor/jexxxus-cli` for runtime imports inside `/api/agent` and `/api/mini/agent` (Kingdom Agent: VEIL, TV, Bible, Law, Docs, signed-in vault CRUD). Run `scripts/sync-vendor-cli.sh` to keep CLI runtime in parity. Mini and full chat both resolve native server credentials first and fall back to BYOK only when no native plan exists; BYOK key headers remain accepted for CLI/legacy clients.
+- **Call Notes Endpoint**: `/api/mini/call-summary` (Devotee-only, CORS allowlisted for `dxsh.blxckbook.jexxx.us`) turns raw call transcripts into Markdown notes for BLXCKBOOK contact vaults. No tools, `maxOutputTokens: 800`.
 - **Account CRUD**: The Kingdom Agent (`lib/kingdom-agent/`) provides Clerk account-level CRUD for BLXCKBOOK/NXT via the CLI tool registry (`buildToolRegistry({includeAccountQuery: true})`). Two session paths:
   - **Cookie path** (`resolveWebAccountSession`): Reads `__session` cookie, refreshes on each Supabase call via `getServerSessionToken()`
   - **Bearer path** (`resolveWebAccountSessionFromRequest`): Re-verifies the stored JWT via `verifyToken()` on each Supabase call; returns `null` if expired to force re-auth
 - **Session type** (`AuthenticatedAccountSession`): Three RLS-scoped Supabase clients (`blxckbook`→api schema, `nxt`→public schema, `tv`→api schema), matching CLI and API exactly
+- **Operator Snapshot**: The vendored CLI operator identity includes BLXCKCHAT project/recent-chat context. It queries `blxckbook` (api schema) first, then falls back to `nxt` (public schema) because the web app writes `public.blxckchat_*` while the monorepo migration also defines `api.blxckchat_*`.
 - **Aesthetic**: Strictly adheres to the JEXXXUS visual identity system. Accent colors must utilize the brand pink (#ec4899/#db2777), Syncopate for headings/nav, IBM Plex Sans for body text, and VT323/Pinyon Script for specific branding accents. Orange, green, or purple accents are forbidden. Theme toggling cookie `jexxxus-theme` must sync real-time across the ecosystem.
 - **SEO & AEO**: Configured with dynamic `robots.ts` and `sitemap.ts` under `/app`. Meta description and structured JSON-LD data are kept optimized.
 

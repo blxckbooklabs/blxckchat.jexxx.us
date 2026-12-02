@@ -77,7 +77,7 @@ export async function buildKingdomSystemPrompt(
   ]);
 
   let prompt = personaSystemPrompt
-    ? `${personaSystemPrompt.trim()}\n\n---\n\n${PERSONA_BRIDGE}\n\n${WEB_SURFACE_BRIDGE}`
+    ? `${agentLoop.EMPIRE_AGENT_SYSTEM_PROMPT}\n\n---\n\n${personaSystemPrompt.trim()}\n\n---\n\n${PERSONA_BRIDGE}\n\n${WEB_SURFACE_BRIDGE}`
     : `${agentLoop.EMPIRE_AGENT_SYSTEM_PROMPT}\n\n${WEB_SURFACE_BRIDGE}`;
 
   const routingOptions = {

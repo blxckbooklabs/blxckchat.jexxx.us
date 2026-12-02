@@ -2,6 +2,7 @@ export type ByokProviderId =
   | 'openai'
   | 'anthropic'
   | 'grok'
+  | 'venice'
   | 'gemini'
   | 'kimi'
   | 'groq'

@@ -27,7 +27,7 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, X-Provider, x-openai-key, x-grok-key, x-gemini-key, x-kimi-key, x-groq-key, x-openrouter-key, x-kingdom-key, x-anthropic-key, x-ollama-url",
+    "Content-Type, Authorization, X-Provider, x-openai-key, x-grok-key, x-venice-key, x-gemini-key, x-kimi-key, x-groq-key, x-openrouter-key, x-kingdom-key, x-anthropic-key, x-ollama-url",
 };
 
 export async function OPTIONS() {
@@ -63,7 +63,8 @@ export async function POST(req: Request) {
 
     const {
       messages = [],
-      provider = "openai",
+      provider = "grok",
+      nativeProvider = null,
       model,
       mode = "venus",
       projectInstructions = "",
@@ -86,8 +87,15 @@ export async function POST(req: Request) {
     let nativeFallback: NativeCredentialEntry | null = null;
 
     if (!apiKey && providerKey !== "bonsai" && providerKey !== "ollama") {
+      const preferredNative =
+        nativeProvider === "grok" || nativeProvider === "venice"
+          ? nativeProvider
+          : providerKey === "grok" || providerKey === "venice"
+            ? providerKey
+            : null;
       const nativePlan = await resolveNativeBlxckchatPlan(
         sessionResult.session.creds.userId,
+        preferredNative,
       );
       if (nativePlan) {
         resolvedProvider = nativePlan.primary.provider;
@@ -99,7 +107,7 @@ export async function POST(req: Request) {
           JSON.stringify({
             error: "Devotee Plan or API Key Required",
             message:
-              "Upgrade to Devotee ($27/mo) for platform-native BLXCKCHAT AI, or provide your own API key in Settings.",
+              "Upgrade to Devotee ($27/mo) for platform-native BLXCKCHAT AI. BYOK is available in JEXXXUS | CLI for power users.",
           }),
           { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } },
         );

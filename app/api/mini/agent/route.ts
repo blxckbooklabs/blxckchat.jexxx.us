@@ -54,6 +54,7 @@ export async function POST(req: Request) {
     systemPrompt?: string;
     mode?: 'venus' | 'innocent';
     stream?: boolean;
+    nativeProvider?: 'grok' | 'venice' | null;
   };
   try {
     body = await req.json();
@@ -61,9 +62,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400, headers: cors });
   }
 
-  const settings = await loadUserByokSettings(userId);
-  const byok = resolveActiveByok(settings);
-  const nativePlan = !byok ? await resolveNativeBlxckchatPlan(userId) : null;
+  const nativePlan = await resolveNativeBlxckchatPlan(userId, body.nativeProvider ?? null);
+  const byok = nativePlan ? null : resolveActiveByok(await loadUserByokSettings(userId));
   const effectiveCreds = byok
     ? {
         activeProvider: byok.activeProvider,
@@ -83,7 +83,7 @@ export async function POST(req: Request) {
       {
         error: 'BYOK_NOT_CONFIGURED',
         message:
-          'Upgrade to Devotee ($27/mo) for platform-native BLXCKCHAT AI, or set up your API key at blxckchat.jexxx.us/chat (⚙️ settings).',
+          'Upgrade to Devotee ($27/mo) for platform-native BLXCKCHAT AI. BYOK is available in JEXXXUS | CLI for power users.',
       },
       { status: 403, headers: cors },
     );

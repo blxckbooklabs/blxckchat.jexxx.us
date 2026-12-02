@@ -14,6 +14,45 @@ export function formatCredentialsShortLabel(creds) {
         return name;
     return creds.email || creds.userId.slice(0, 12);
 }
+async function fetchBlxckchatSnapshot(session) {
+    const clients = [session.blxckbook, session.nxt];
+    for (const client of clients) {
+        if (!client)
+            continue;
+        try {
+            const { data: projects, error } = await client
+                .from("blxckchat_projects")
+                .select("id,title")
+                .order("updated_at", { ascending: false })
+                .limit(25);
+            if (error || !projects)
+                continue;
+            const ids = projects.map((p) => p.id);
+            const projectTitle = new Map(projects.map((p) => [p.id, p.title]));
+            let chats = [];
+            if (ids.length > 0) {
+                const { data } = await client
+                    .from("blxckchat_chats")
+                    .select("title,project_id,updated_at")
+                    .in("project_id", ids)
+                    .order("updated_at", { ascending: false })
+                    .limit(20);
+                chats = (data ?? []);
+            }
+            return {
+                projects: projects.length,
+                recentChats: chats.map((c) => ({
+                    title: c.title,
+                    projectTitle: projectTitle.get(c.project_id) ?? "BLXCKCHAT",
+                })),
+            };
+        }
+        catch {
+            continue;
+        }
+    }
+    return null;
+}
 /**
  * Kingdom-wide operator block injected into every BLXCKCHAT system prompt when
  * the user is signed in — profile, access scope, and super-admin posture.
@@ -55,6 +94,7 @@ export async function buildOperatorIdentityContext(session) {
         const dist = Object.entries(summary.blxckbook.relationshipStatusDistribution)
             .map(([k, v]) => `${k}: ${v}`)
             .join(", ");
+        const blxckchat = await fetchBlxckchatSnapshot(session);
         const snapshot = [
             "## Signed-in operator context (authoritative — do not invent vault/TV private data)",
             ...profileLines,
@@ -62,6 +102,12 @@ export async function buildOperatorIdentityContext(session) {
             `BLXCKBOOK: ${summary.blxckbook.contacts} contacts, ${summary.blxckbook.journalEntries} journal entries, ${summary.blxckbook.timelineEvents} timeline events`,
             dist ? `BLXCKBOOK status mix: ${dist}` : "",
             `NXT: ${summary.nxt.profiles} profiles, ${summary.nxt.events} logged events`,
+            blxckchat
+                ? `BLXCKCHAT: ${blxckchat.projects} project(s), ${blxckchat.recentChats.length} recent chat(s)`
+                : "",
+            blxckchat?.recentChats.length
+                ? `Recent BLXCKCHAT threads: ${blxckchat.recentChats.map((c) => `${c.title} (${c.projectTitle})`).join("; ")}`
+                : "",
             `JEXXXUS | TV: ${tv.playlistCount} custom playlist(s), ${tv.savedVideoCount} saved video(s) across your playlists`,
             tv.playlists.length
                 ? `TV playlists: ${tv.playlists.map((p) => `${p.name} (${p.videoCount}${p.isPrivate ? ", private" : ", public"})`).join("; ")}`
@@ -75,7 +121,7 @@ export async function buildOperatorIdentityContext(session) {
             "## Signed-in operator context",
             ...profileLines,
             ...accessLines,
-            "Vault/TV snapshot unavailable — call account_query for live data.",
+            "Vault/TV/BLXCKCHAT snapshot unavailable — call account_query for live data.",
         ].join("\n");
     }
 }

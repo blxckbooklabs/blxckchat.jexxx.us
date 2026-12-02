@@ -37,7 +37,7 @@ import {
 
 const REQUIRE_AUTH = process.env.NODE_ENV !== 'development';
 
-type Provider = 'openai' | 'anthropic' | 'grok' | 'gemini' | 'kimi' | 'groq' | 'openrouter' | 'ollama' | 'bonsai' | 'kingdom';
+type Provider = 'openai' | 'anthropic' | 'grok' | 'venice' | 'gemini' | 'kimi' | 'groq' | 'openrouter' | 'ollama' | 'bonsai' | 'kingdom';
 
 interface ProviderState {
   apiKey: string;
@@ -79,17 +79,30 @@ const PROVIDERS = {
     comingSoon: false,
   },
   grok: {
-    name: 'Grok (xAI)',
+    name: 'Grok (xAI) — Native',
     models: [
+      'grok-4-fast',
       'grok-4',
       'grok-4-fast-reasoning',
       'grok-4-fast-non-reasoning',
       'grok-3',
       'grok-3-mini',
     ],
-    defaultModel: 'grok-4',
-    keyPlaceholder: 'xai-...',
+    defaultModel: 'grok-4-fast',
+    keyPlaceholder: 'xai-... (leave blank for native)',
     color: 'from-pink-400 to-pink-500',
+    comingSoon: false,
+  },
+  venice: {
+    name: 'Venice AI — Native',
+    models: [
+      'zai-org-glm-5-2',
+      'venice-uncensored',
+      'llama-3.3-70b',
+    ],
+    defaultModel: 'zai-org-glm-5-2',
+    keyPlaceholder: 'venice-... (leave blank for native)',
+    color: 'from-pink-500 to-fuchsia-600',
     comingSoon: false,
   },
   gemini: {
@@ -184,6 +197,7 @@ const HEADER_KEYS: Record<Provider, string> = {
   openai: 'x-openai-key',
   anthropic: 'x-anthropic-key',
   grok: 'x-grok-key',
+  venice: 'x-venice-key',
   gemini: 'x-gemini-key',
   kimi: 'x-kimi-key',
   groq: 'x-groq-key',
@@ -520,11 +534,12 @@ const [globalContext, setGlobalContext] = useState("");
       }, 500);
     }
   };
-  const [activeProvider, setActiveProvider] = useState<Provider>('openai');
+  const [activeProvider, setActiveProvider] = useState<Provider>('grok');
   const [providersConfig, setProvidersConfig] = useState<Record<Provider, ProviderState>>({
     openai: { apiKey: '', model: PROVIDERS.openai.defaultModel, availableModels: PROVIDERS.openai.models },
     anthropic: { apiKey: '', model: PROVIDERS.anthropic.defaultModel, availableModels: PROVIDERS.anthropic.models },
     grok: { apiKey: '', model: PROVIDERS.grok.defaultModel, availableModels: PROVIDERS.grok.models },
+    venice: { apiKey: '', model: PROVIDERS.venice.defaultModel, availableModels: PROVIDERS.venice.models },
     gemini: { apiKey: '', model: PROVIDERS.gemini.defaultModel, availableModels: PROVIDERS.gemini.models },
     kimi: { apiKey: '', model: PROVIDERS.kimi.defaultModel, availableModels: PROVIDERS.kimi.models },
     groq: { apiKey: '', model: PROVIDERS.groq.defaultModel, availableModels: PROVIDERS.groq.models },
@@ -539,7 +554,7 @@ const [globalContext, setGlobalContext] = useState("");
       const https = window.location.protocol === 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1';
       setIsHttps(https);
       if (https && (activeProvider === 'ollama' || activeProvider === 'bonsai')) {
-        setActiveProvider('openai');
+        setActiveProvider('grok');
       }
     }
   }, [activeProvider]);
@@ -558,6 +573,7 @@ const [globalContext, setGlobalContext] = useState("");
         openai: { apiKey: '', model: PROVIDERS.openai.defaultModel, availableModels: PROVIDERS.openai.models },
         anthropic: { apiKey: '', model: PROVIDERS.anthropic.defaultModel, availableModels: PROVIDERS.anthropic.models },
         grok: { apiKey: '', model: PROVIDERS.grok.defaultModel, availableModels: PROVIDERS.grok.models },
+    venice: { apiKey: '', model: PROVIDERS.venice.defaultModel, availableModels: PROVIDERS.venice.models },
         gemini: { apiKey: '', model: PROVIDERS.gemini.defaultModel, availableModels: PROVIDERS.gemini.models },
         kimi: { apiKey: '', model: PROVIDERS.kimi.defaultModel, availableModels: PROVIDERS.kimi.models },
         groq: { apiKey: '', model: PROVIDERS.groq.defaultModel, availableModels: PROVIDERS.groq.models },
@@ -607,8 +623,11 @@ const [globalContext, setGlobalContext] = useState("");
         if (typeof window !== 'undefined') {
           const https = window.location.protocol === 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1';
           if (https && (provider === 'ollama' || provider === 'bonsai')) {
-            provider = 'openai';
+            provider = 'grok';
           }
+        }
+        if (isSignedIn && provider !== 'grok' && provider !== 'venice') {
+          provider = 'grok';
         }
         setActiveProvider(provider);
       }
@@ -622,7 +641,7 @@ const [globalContext, setGlobalContext] = useState("");
         setWebSearchEnabled(settings.webSearchEnabled);
       }
     },
-    [mergeProviderConfigs, setAutoPatternVisions],
+    [mergeProviderConfigs, setAutoPatternVisions, isSignedIn],
   );
 
   const buildByokSettingsSnapshot = useCallback(
@@ -680,7 +699,7 @@ const [globalContext, setGlobalContext] = useState("");
           try {
             const parsed = JSON.parse(saved);
             settings = {
-              activeProvider: parsed.activeProvider || 'openai',
+              activeProvider: parsed.activeProvider || 'grok',
               providersConfig: mergeProviderConfigs(parsed.providersConfig),
               globalContext: parsed.globalContext || '',
               autoPatternVisions: false,
@@ -1158,7 +1177,13 @@ const [globalContext, setGlobalContext] = useState("");
                 },
           ),
           ...(isSignedIn
-            ? { stream: true }
+            ? {
+                stream: true,
+                nativeProvider:
+                  activeProvider === 'grok' || activeProvider === 'venice'
+                    ? activeProvider
+                    : undefined,
+              }
             : {
                 priorModelLabels: collectPriorModelLabels(messageList),
                 type: "text",
@@ -1266,7 +1291,8 @@ const [globalContext, setGlobalContext] = useState("");
   };
 
   const provider = PROVIDERS[activeProvider];
-  const isConfigured = activeProvider === 'bonsai' || activeProvider === 'kingdom' || !!providersConfig[activeProvider].apiKey;
+  const isNativeProvider = activeProvider === 'grok' || activeProvider === 'venice';
+  const isConfigured = activeProvider === 'bonsai' || activeProvider === 'kingdom' || !!providersConfig[activeProvider].apiKey || (isSignedIn && isNativeProvider);
 
   return (
     <>
@@ -1599,7 +1625,7 @@ const [globalContext, setGlobalContext] = useState("");
                 <div className="flex items-center justify-between p-6 border-b border-border">
                   <div className="flex items-center gap-2">
                     <Key className="w-5 h-5 text-accent" />
-                    <h3 className="font-extended text-sm">BYOK Settings</h3>
+                    <h3 className="font-extended text-sm">AI Settings</h3>
                   </div>
                   <button 
                     onClick={() => setShowSettings(false)}
@@ -1614,7 +1640,7 @@ const [globalContext, setGlobalContext] = useState("");
                   <div>
                     <label className="block text-sm font-medium mb-2">Provider</label>
                     <div className="grid grid-cols-2 gap-2">
-                      {(Object.keys(PROVIDERS) as Provider[]).map((p) => {
+                      {(Object.keys(PROVIDERS) as Provider[]).filter((p) => !isSignedIn || p === 'grok' || p === 'venice').map((p) => {
                         if (isHttps && (p === 'ollama' || p === 'bonsai')) return null;
                         const isComingSoon = (PROVIDERS[p] as any).comingSoon;
                         return (
@@ -1641,6 +1667,14 @@ const [globalContext, setGlobalContext] = useState("");
                         </button>
                       )})}
                     </div>
+                  </div>
+
+                  <div className="rounded-xl border border-accent/30 bg-accent/5 p-3">
+                    <p className="font-doc-body text-xs text-foreground/80 leading-relaxed">
+                      <span className="font-semibold text-accent">Included with Devotee:</span>{" "}
+                      choose Grok (xAI) or Venice AI and leave the key blank. Platform-native
+                      inference works out of the box for signed-in Devotees — xAI Grok is the default.
+                    </p>
                   </div>
 
                   {/* Model Selection */}
@@ -1791,10 +1825,11 @@ const [globalContext, setGlobalContext] = useState("");
                   </div>
 
                   {/* API Key Input */}
+                  {!isSignedIn && (
                   <div>
                     <label className="block text-sm font-medium mb-2">
                       {provider.name} API Key
-                      <span className="text-muted font-normal ml-1">(stored only in your browser)</span>
+                      <span className="text-muted font-normal ml-1">(optional — leave blank for native Devotee inference)</span>
                     </label>
                     <input
                       type="password"
@@ -1820,6 +1855,7 @@ const [globalContext, setGlobalContext] = useState("");
                       Expected format: <code className="bg-muted/30 px-1 rounded">{provider.keyPlaceholder}</code> • Never stored on JEXXXUS servers
                     </p>
                   </div>
+                  )}
 
                   {/* Vision AI Settings */}
                   <div className="pt-4 border-t border-border/50">
@@ -1864,14 +1900,31 @@ const [globalContext, setGlobalContext] = useState("");
                     />
                   </div>
 
-                  {/* Status */}
+                  <div className="rounded-xl border border-border bg-surface/50 p-3">
+                    <p className="font-doc-body text-xs text-foreground/70 leading-relaxed">
+                      <span className="font-semibold text-foreground">Private context is opt-in via sign-in.</span>{" "}
+                      When signed in, BLXCKCHAT can personalize replies with your own RLS-scoped
+                      BLXCKBOOK contacts, journal and timeline, NXT profiles, TV playlists, and
+                      BLXCKCHAT projects and chats. It never reads another user&apos;s data, never
+                      stores platform keys in this browser, and you can sign out at any time to
+                      chat without account context.
+                    </p>
+                  </div>
                   {(() => {
                     const isBonsai = activeProvider === 'bonsai';
                     const hasKey = !!providersConfig[activeProvider].apiKey || isBonsai;
+                    const isNative = (activeProvider === 'grok' || activeProvider === 'venice') && isSignedIn;
+                    const ready = hasKey || isNative;
                     return (
-                      <div className={`p-3 rounded-xl ${hasKey ? (isBonsai ? 'bg-accent/10 border border-accent/30' : 'bg-green-500/10 border border-green-500/30') : 'bg-yellow-500/10 border border-yellow-500/30'}`}>
-                        <p className={`text-sm ${hasKey ? (isBonsai ? 'text-accent' : 'text-green-400') : 'text-yellow-400'}`}>
-                          {isBonsai ? '✓ Sovereign Mode: Metal Inference Active' : (hasKey ? `✓ Key set for ${provider.name}` : '⚠ Add your API key to begin communion')}
+                      <div className={`p-3 rounded-xl ${ready ? (isBonsai || isNative ? 'bg-accent/10 border border-accent/30' : 'bg-green-500/10 border border-green-500/30') : 'bg-yellow-500/10 border border-yellow-500/30'}`}>
+                        <p className={`text-sm ${ready ? (isBonsai || isNative ? 'text-accent' : 'text-green-400') : 'text-yellow-400'}`}>
+                          {isBonsai
+                            ? '✓ Sovereign Mode: Metal Inference Active'
+                            : hasKey
+                              ? `✓ Key set for ${provider.name}`
+                              : isNative
+                                ? '✓ Platform-native BLXCKCHAT inference active'
+                                : '⚠ Add your API key or sign in as a Devotee to begin communion'}
                         </p>
                       </div>
                     );
