@@ -1,10 +1,13 @@
 /**
  * Dynamic source-provider model resolver (6h in-memory cache).
- * Automatically pulls the latest cost-efficient models from xAI (Grok) and
+ * Automatically pulls the latest cost-efficient chat models from xAI (Grok) and
  * Venice AI so BLXCKCHAT never relies on stale hardcoded model lists.
  */
 
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+const DEFAULT_XAI_CHAT_MODEL = "grok-4-fast";
+const DEFAULT_VENICE_CHAT_MODEL = "zai-org-glm-5-2";
 
 interface CachedModel {
   model: string;
@@ -14,39 +17,53 @@ interface CachedModel {
 
 const cache = new Map<"grok" | "venice", CachedModel>();
 
+/** Non-chat modalities that must never be sent to /v1/chat/completions. */
+const NON_CHAT_RE =
+  /image|imagine|video|audio|tts|whisper|embed|realtime|voice|flux|sdxl|upscale|vision-only|edit|transcri/i;
+
+function isXaiChatModel(id: string): boolean {
+  if (!/^grok-/i.test(id)) return false;
+  if (NON_CHAT_RE.test(id)) return false;
+  return true;
+}
+
+function xaiChatRank(id: string): number {
+  const lower = id.toLowerCase();
+  // Higher is better
+  if (/grok-4.*fast(?!.*non-reasoning)/i.test(lower)) return 900;
+  if (/grok-4.*fast/i.test(lower)) return 880;
+  if (/grok-4(?!.*fast)/i.test(lower) && !/non-reasoning/i.test(lower)) return 850;
+  if (/grok-4/i.test(lower)) return 820;
+  if (/grok-3.*fast/i.test(lower)) return 700;
+  if (/grok-3.*mini/i.test(lower)) return 650;
+  if (/grok-3/i.test(lower)) return 600;
+  if (/fast/i.test(lower)) return 500;
+  if (/mini/i.test(lower)) return 400;
+  return 100;
+}
+
 function pickBestXaiModel(ids: string[]): string {
-  // Prefer latest fast/cost-efficient grok chat models (skip image/vision-only/beta-deprecated)
-  const chatModels = ids.filter(
-    (id) =>
-      /^grok-/i.test(id) &&
-      !/image|vision-only|embed|tts|whisper/i.test(id),
-  );
-  if (chatModels.length === 0) return "grok-4-fast";
+  const chatModels = ids.filter(isXaiChatModel);
+  if (chatModels.length === 0) return DEFAULT_XAI_CHAT_MODEL;
 
-  // Rank: grok-*-fast (highest version) > grok-*-mini > grok-4* > newest lexicographically
-  const fast = chatModels
-    .filter((id) => /fast/i.test(id) && !/non-reasoning/i.test(id))
-    .sort()
-    .reverse();
-  if (fast.length > 0) return fast[0];
+  const preferred = [...chatModels].sort((a, b) => {
+    const rankDiff = xaiChatRank(b) - xaiChatRank(a);
+    if (rankDiff !== 0) return rankDiff;
+    return b.localeCompare(a);
+  });
 
-  const mini = chatModels
-    .filter((id) => /mini/i.test(id))
-    .sort()
-    .reverse();
-  if (mini.length > 0) return mini[0];
+  return preferred[0] || DEFAULT_XAI_CHAT_MODEL;
+}
 
-  const latest = [...chatModels].sort().reverse();
-  return latest[0] || "grok-4-fast";
+function isVeniceChatModel(id: string): boolean {
+  if (NON_CHAT_RE.test(id)) return false;
+  return true;
 }
 
 function pickBestVeniceModel(ids: string[]): string {
-  const textModels = ids.filter(
-    (id) => !/image|flux|sdxl|whisper|tts|embed|upscale/i.test(id),
-  );
-  if (textModels.length === 0) return "zai-org-glm-5-2";
+  const textModels = ids.filter(isVeniceChatModel);
+  if (textModels.length === 0) return DEFAULT_VENICE_CHAT_MODEL;
 
-  // Prefer latest GLM 5.x (e.g. zai-org-glm-5-2), then llama-3.3 / qwen3 / venice-uncensored
   const glm = textModels
     .filter((id) => /glm-5|zai-org-glm/i.test(id))
     .sort()
@@ -59,7 +76,24 @@ function pickBestVeniceModel(ids: string[]): string {
     .reverse();
   if (qwenOrLlama.length > 0) return qwenOrLlama[0];
 
-  return textModels[0] || "zai-org-glm-5-2";
+  return textModels[0] || DEFAULT_VENICE_CHAT_MODEL;
+}
+
+function sanitizeResolvedModel(
+  provider: "grok" | "venice",
+  model: string,
+): string {
+  const trimmed = model.trim();
+  if (!trimmed) {
+    return provider === "grok" ? DEFAULT_XAI_CHAT_MODEL : DEFAULT_VENICE_CHAT_MODEL;
+  }
+  if (provider === "grok" && !isXaiChatModel(trimmed)) {
+    return DEFAULT_XAI_CHAT_MODEL;
+  }
+  if (provider === "venice" && !isVeniceChatModel(trimmed)) {
+    return DEFAULT_VENICE_CHAT_MODEL;
+  }
+  return trimmed;
 }
 
 export async function resolveLatestNativeModel(
@@ -70,11 +104,15 @@ export async function resolveLatestNativeModel(
     provider === "grok"
       ? process.env.BLXCKCHAT_NATIVE_MODEL?.trim()
       : process.env.BLXCKCHAT_VENICE_MODEL?.trim();
-  if (override) return override;
+  if (override) return sanitizeResolvedModel(provider, override);
 
   const hit = cache.get(provider);
   if (hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
-    return hit.model;
+    const safe = sanitizeResolvedModel(provider, hit.model);
+    if (safe !== hit.model) {
+      cache.set(provider, { ...hit, model: safe });
+    }
+    return safe;
   }
 
   const endpoint =
@@ -97,17 +135,23 @@ export async function resolveLatestNativeModel(
           provider === "grok"
             ? pickBestXaiModel(ids)
             : pickBestVeniceModel(ids);
+        const safe = sanitizeResolvedModel(provider, picked);
         cache.set(provider, {
-          model: picked,
+          model: safe,
           models: ids,
           fetchedAt: Date.now(),
         });
-        return picked;
+        return safe;
       }
     }
   } catch (err) {
     console.warn(`[NativeModelResolver] ${provider} model discovery failed:`, err);
   }
 
-  return provider === "grok" ? "grok-4-fast" : "zai-org-glm-5-2";
+  return provider === "grok" ? DEFAULT_XAI_CHAT_MODEL : DEFAULT_VENICE_CHAT_MODEL;
+}
+
+/** Test helper — clear in-memory cache (e.g. after bad model cache). */
+export function clearNativeModelCache(): void {
+  cache.clear();
 }
