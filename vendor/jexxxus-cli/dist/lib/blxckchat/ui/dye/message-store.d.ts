@@ -11,6 +11,7 @@ export declare class MessageStore {
     inputValue: string;
     isProcessing: boolean;
     focusedThinkingIndex: number | null;
+    toolsExpanded: boolean;
     glitchSeed: number;
     toast: ToastState | null;
     confirmDialog: ConfirmDialogState | null;
@@ -18,6 +19,8 @@ export declare class MessageStore {
     hotkeysVisible: boolean;
     heroMeta: JexxxusHeroMeta | null;
     scrollOffset: number;
+    contextWindowTokens: number;
+    reportedTokens: number | null;
     private _version;
     subscribe(l: Listener): () => void;
     notify(): void;
@@ -39,9 +42,13 @@ export declare class MessageStore {
     getLastAssistantPlainText(): string | null;
     toggleFocusedThinking(): void;
     toggleAllThinking(): void;
+    toggleToolsExpanded(): void;
     setSearchQuery(query: string): void;
     setStatusMessage(msg: string): void;
     setSubtitle(text: string): void;
+    /** Estimate live context token usage from transcript (or provider-reported total). */
+    getEstimatedTokens(): number;
+    setTokenTelemetry(usedTokens: number, contextWindow?: number): void;
     setScrollOffset(offset: number): void;
     scrollUp(): void;
     scrollDown(): void;
@@ -50,7 +57,10 @@ export declare class MessageStore {
     scrollToTop(): void;
     getScrollState(): ScrollState;
     tickGlitch(): void;
-    showToast(msg: string, variant?: "info" | "error"): void;
+    showToast(msg: string, variant?: "info" | "error", options?: {
+        onClick?: () => void;
+        durationMs?: number;
+    }): void;
     dismissToast(): void;
     setConfirmDialog(dialog: ConfirmDialogState | null): void;
     setSearchVisible(v: boolean): void;

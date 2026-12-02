@@ -2,6 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import React from "react";
 import { Box, Text, useInput, useStdin, usePaste, useSelection, } from "@sauerapple/dye";
 import { copyToClipboard } from "../session/tui-snapshot.js";
+import { PasteRegistry, findAtomicPasteStartBefore } from "./paste-store.js";
 const PINK = "#ec4899";
 const PINK_DIM = "#9d174d";
 const PINK_GLOW = "#f472b6";
@@ -16,6 +17,9 @@ export const InputView = ({ value, onChange, onSubmit, onEscape, placeholder = "
     const [history, setHistory] = React.useState([]);
     const [historyIdx, setHistoryIdx] = React.useState(-1);
     const [draft, setDraft] = React.useState("");
+    const pasteRegistryRef = React.useRef(null);
+    if (!pasteRegistryRef.current)
+        pasteRegistryRef.current = new PasteRegistry();
     // Dye's own SelectionManager runs a separate, global mouse-tracking
     // pipeline (wired via <AlternateScreen mouseTracking> in DyeApp.tsx) that
     // paints its own pink cell-selection overlay on ANY click/drag anywhere on
@@ -34,17 +38,19 @@ export const InputView = ({ value, onChange, onSubmit, onEscape, placeholder = "
     usePaste((text) => {
         if (disabled)
             return;
+        const registry = pasteRegistryRef.current;
+        const inserted = registry.shouldCollapse(text) ? registry.register(text) : text;
         let next;
         let newPos;
         if (hasSelection()) {
             const s = selRange();
-            next = value.slice(0, s[0]) + text + value.slice(s[1]);
-            newPos = s[0] + text.length;
+            next = value.slice(0, s[0]) + inserted + value.slice(s[1]);
+            newPos = s[0] + inserted.length;
             setSelectionAnchor(null);
         }
         else {
-            next = value.slice(0, cursorPos) + text + value.slice(cursorPos);
-            newPos = cursorPos + text.length;
+            next = value.slice(0, cursorPos) + inserted + value.slice(cursorPos);
+            newPos = cursorPos + inserted.length;
         }
         setCursorPos(newPos);
         onChange(next);
@@ -102,12 +108,30 @@ export const InputView = ({ value, onChange, onSubmit, onEscape, placeholder = "
             return;
         if (key.ctrl && input === "d")
             return;
+        // Shift+Enter, Alt/Meta+Enter, or Ctrl+J inserts a multiline newline
+        if ((key.return && (key.shift || key.meta)) || (key.ctrl && input === "j")) {
+            if (hasSelection()) {
+                const s = selRange();
+                const next = value.slice(0, s[0]) + "\n" + value.slice(s[1]);
+                setCursorPos(s[0] + 1);
+                clearSel();
+                onChange(next);
+            }
+            else {
+                const next = value.slice(0, cursorPos) + "\n" + value.slice(cursorPos);
+                setCursorPos(cursorPos + 1);
+                onChange(next);
+            }
+            return;
+        }
         if (key.return) {
             if (slashVisible)
                 return;
             if (hasSelection())
                 clearSel();
-            const trimmed = value.trim();
+            const expanded = pasteRegistryRef.current.expand(value);
+            pasteRegistryRef.current.clear();
+            const trimmed = expanded.trim();
             if (trimmed) {
                 setHistory((prev) => [...prev, trimmed]);
                 setHistoryIdx(history.length + 1);
@@ -121,8 +145,10 @@ export const InputView = ({ value, onChange, onSubmit, onEscape, placeholder = "
         }
         if (key.backspace || key.delete) {
             if (cursorPos > 0) {
-                const next = value.slice(0, cursorPos - 1) + value.slice(cursorPos);
-                setCursorPos(cursorPos - 1);
+                const atomicStart = findAtomicPasteStartBefore(value, cursorPos);
+                const delFrom = atomicStart !== null ? atomicStart : cursorPos - 1;
+                const next = value.slice(0, delFrom) + value.slice(cursorPos);
+                setCursorPos(delFrom);
                 onChange(next);
             }
             return;
@@ -331,6 +357,7 @@ export const InputView = ({ value, onChange, onSubmit, onEscape, placeholder = "
     const cursorIdx = Math.min(cursorPos, Math.max(0, value.length - 1));
     const selForward = selectionAnchor !== null && cursorPos > selectionAnchor;
     const selBackward = selectionAnchor !== null && cursorPos < selectionAnchor;
-    return (_jsx(Box, { width: "100%", borderStyle: "round", borderColor: disabled ? PINK : focused ? PINK_GLOW : PINK, backgroundColor: focused ? BG_PANEL : BG_ELEVATED, paddingLeft: 1, height: 3, onClick: handleClick, children: isPlaceholder ? (_jsx(Text, { color: TEXT_MUTED, children: placeholder })) : selForward ? (_jsxs(Text, { color: TEXT, children: [displayText.slice(0, selectionAnchor), _jsx(Text, { inverse: true, color: PINK, children: displayText.slice(selectionAnchor, cursorPos) }), _jsx(Text, { inverse: true, children: displayText[cursorPos] ?? " " }), displayText.slice(cursorPos + 1)] })) : selBackward ? (_jsxs(Text, { color: TEXT, children: [displayText.slice(0, cursorPos), _jsx(Text, { inverse: true, children: displayText[cursorPos] ?? " " }), _jsx(Text, { inverse: true, color: PINK, children: displayText.slice(cursorPos + 1, selectionAnchor ?? 0) }), displayText.slice(selectionAnchor ?? 0)] })) : (_jsxs(Text, { color: TEXT, children: [displayText.slice(0, cursorIdx), _jsx(Text, { inverse: true, children: displayText[cursorIdx] ?? " " }), displayText.slice(cursorIdx + 1)] })) }));
+    const lineCount = Math.min(6, Math.max(1, value.split("\n").length));
+    return (_jsx(Box, { width: "100%", borderStyle: "round", borderColor: disabled ? PINK : focused ? PINK_GLOW : PINK, backgroundColor: focused ? BG_PANEL : BG_ELEVATED, paddingLeft: 1, height: lineCount + 2, onClick: handleClick, children: isPlaceholder ? (_jsx(Text, { color: TEXT_MUTED, children: placeholder })) : selForward ? (_jsxs(Text, { color: TEXT, children: [displayText.slice(0, selectionAnchor), _jsx(Text, { inverse: true, color: PINK, children: displayText.slice(selectionAnchor, cursorPos) }), _jsx(Text, { inverse: true, children: displayText[cursorPos] ?? " " }), displayText.slice(cursorPos + 1)] })) : selBackward ? (_jsxs(Text, { color: TEXT, children: [displayText.slice(0, cursorPos), _jsx(Text, { inverse: true, children: displayText[cursorPos] ?? " " }), _jsx(Text, { inverse: true, color: PINK, children: displayText.slice(cursorPos + 1, selectionAnchor ?? 0) }), displayText.slice(selectionAnchor ?? 0)] })) : (_jsxs(Text, { color: TEXT, children: [displayText.slice(0, cursorIdx), _jsx(Text, { inverse: true, children: displayText[cursorIdx] ?? " " }), displayText.slice(cursorIdx + 1)] })) }));
 };
 //# sourceMappingURL=InputView.js.map

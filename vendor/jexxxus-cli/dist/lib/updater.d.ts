@@ -11,6 +11,13 @@ export declare function getCurrentVersion(): string;
 export declare function detectInstallMethod(): InstallMethod;
 export declare function isNewerVersion(latest: string, current: string): boolean;
 export declare function clearUpdateCache(): void;
+export interface PendingUpdateRecord {
+    version: string;
+    detectedAt: number;
+}
+export declare function recordPendingUpdate(version: string): void;
+export declare function getPendingUpdate(): PendingUpdateRecord | null;
+export declare function clearPendingUpdate(): void;
 export declare function checkForUpdate(options?: {
     force?: boolean;
 }): Promise<UpdateCheckResult>;
@@ -23,4 +30,11 @@ export declare function runSelfUpdate(options?: {
     checkOnly?: boolean;
     force?: boolean;
 }): Promise<void>;
+/**
+ * If a previous session detected a newer version, auto-update seamlessly on
+ * startup (opt-out: JEXXXUS_NO_AUTO_UPDATE=1) and re-exec the new binary in-place.
+ */
+export declare function maybeAutoUpdateOnStartup(argv: string[]): Promise<boolean>;
+/** Run self-update and immediately relaunch jexxxus in-place (--resume). */
+export declare function updateAndRestartInPlace(resume?: boolean): Promise<never>;
 //# sourceMappingURL=updater.d.ts.map

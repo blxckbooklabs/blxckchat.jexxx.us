@@ -85,10 +85,10 @@ export const ACCOUNT_PHRASE_COLLISIONS = [
     },
     {
         id: "nxt-dates",
-        pattern: /\b(my dates|upcoming dates|logged dates|date history|nxt events?)\b/i,
+        pattern: /\b(my dates|upcoming dates|logged dates|date history|nxt events?|plan a date|schedule a date|book a date|log a date|date invite|invite\s+\S+\s+to\s+a?\s*date)\b/i,
         action: "events",
         target: "nxt",
-        note: "NXT dates → account_query events.",
+        note: "NXT dates & planning → account_query events / manage_contact_event / manage_date_invite.",
     },
     {
         id: "nxt-profiles",
@@ -243,7 +243,7 @@ export function isVaultPrimaryPrompt(userPrompt) {
         return true;
     return planAccountTools(userPrompt).tools.length > 0;
 }
-const VAULT_MUTATION_INTENT = /\b(add|create|update|edit|change|modify|delete|remove|import|sync|try)\b/i;
+const VAULT_MUTATION_INTENT = /\b(add|create|update|edit|change|modify|delete|remove|import|sync|try|plan|schedule|book|log|invite|accept|decline)\b/i;
 /** Vault write turn — skip heavy summary prefetch; go straight to write tools. */
 export function isVaultWritePrompt(userPrompt) {
     if (isContactDeletePrompt(userPrompt))
@@ -270,7 +270,7 @@ export function isVaultReadOnlyPrompt(userPrompt) {
     if (VAULT_MUTATION_INTENT.test(userPrompt) && plan.contactName)
         return false;
     if (VAULT_MUTATION_INTENT.test(userPrompt) &&
-        /\b(?:contact|journal|playlist|vault|blxckbook|nxt)\b/i.test(userPrompt)) {
+        /\b(?:contact|journal|playlist|vault|blxckbook|nxt|date|event|invite)\b/i.test(userPrompt)) {
         return false;
     }
     return true;

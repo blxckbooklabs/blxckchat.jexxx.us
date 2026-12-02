@@ -9,6 +9,7 @@ const __dirname = path.dirname(__filename);
 const PACKAGE_ROOT = path.resolve(__dirname, "../..");
 const CACHE_DIR = path.join(os.homedir(), ".jexxxus");
 const CACHE_FILE = path.join(CACHE_DIR, "update-check.json");
+const PENDING_UPDATE_FILE = path.join(CACHE_DIR, "pending-update.json");
 const REPO_SLUG = "blxckbooklabs/jexxx.us-cli";
 const NPM_PACKAGE = "@jexxxus/cli";
 const CHECK_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -79,6 +80,38 @@ export function clearUpdateCache() {
     try {
         if (fs.existsSync(CACHE_FILE))
             fs.unlinkSync(CACHE_FILE);
+    }
+    catch {
+        // ignore
+    }
+}
+export function recordPendingUpdate(version) {
+    try {
+        fs.mkdirSync(CACHE_DIR, { recursive: true });
+        const record = { version: version.trim(), detectedAt: Date.now() };
+        fs.writeFileSync(PENDING_UPDATE_FILE, JSON.stringify(record, null, 2), "utf8");
+    }
+    catch {
+        // non-fatal
+    }
+}
+export function getPendingUpdate() {
+    try {
+        if (!fs.existsSync(PENDING_UPDATE_FILE))
+            return null;
+        const parsed = JSON.parse(fs.readFileSync(PENDING_UPDATE_FILE, "utf8"));
+        if (!parsed?.version)
+            return null;
+        return parsed;
+    }
+    catch {
+        return null;
+    }
+}
+export function clearPendingUpdate() {
+    try {
+        if (fs.existsSync(PENDING_UPDATE_FILE))
+            fs.unlinkSync(PENDING_UPDATE_FILE);
     }
     catch {
         // ignore
@@ -230,11 +263,13 @@ export async function runSelfUpdate(options) {
     }
     console.log(chalk.cyan("Updating JEXXXUS CLI..."));
     if (info.installMethod === "homebrew") {
+        // Refresh tap metadata first so newly pushed Formula/jexxxus.rb versions are seen immediately
+        spawnSync("brew", ["update"], { stdio: "inherit" });
         const res = spawnSync("brew", ["upgrade", "blxckbooklabs/tap/jexxxus"], {
             stdio: "inherit",
         });
         if (res.status !== 0) {
-            throw new Error("Homebrew update failed. Try manually: brew upgrade blxckbooklabs/tap/jexxxus");
+            throw new Error("Homebrew update failed. Try manually: brew update && brew upgrade blxckbooklabs/tap/jexxxus");
         }
     }
     else if (info.installMethod === "git-clone") {
@@ -262,7 +297,57 @@ export async function runSelfUpdate(options) {
         }
     }
     clearUpdateCache();
+    clearPendingUpdate();
     const nextVersion = getCurrentVersion();
     console.log(chalk.green(`\n✓ JEXXXUS CLI updated cleanly (v${nextVersion}).`));
+}
+/**
+ * If a previous session detected a newer version, auto-update seamlessly on
+ * startup (opt-out: JEXXXUS_NO_AUTO_UPDATE=1) and re-exec the new binary in-place.
+ */
+export async function maybeAutoUpdateOnStartup(argv) {
+    if (process.env.JEXXXUS_NO_AUTO_UPDATE === "1" ||
+        process.env.JEXXXUS_AUTO_UPDATED === "1" ||
+        !process.stdout.isTTY ||
+        !process.stdin.isTTY) {
+        return false;
+    }
+    const subArgs = argv.slice(2);
+    if (subArgs.some((a) => ["update", "--version", "-V", "--help", "-h"].includes(a))) {
+        return false;
+    }
+    const pending = getPendingUpdate();
+    const current = getCurrentVersion();
+    if (!pending || !isNewerVersion(pending.version, current)) {
+        if (pending)
+            clearPendingUpdate();
+        return false;
+    }
+    console.log(chalk.hex("#FF1A8C")(`✦ Auto-updating JEXXXUS | CLI v${current} → v${pending.version}...`));
+    try {
+        await runSelfUpdate({ force: true });
+        clearPendingUpdate();
+        const res = spawnSync("jexxxus", subArgs, {
+            stdio: "inherit",
+            env: { ...process.env, JEXXXUS_AUTO_UPDATED: "1" },
+        });
+        process.exit(res.status ?? 0);
+    }
+    catch (err) {
+        clearPendingUpdate();
+        console.error(chalk.yellow(`Auto-update skipped (${err instanceof Error ? err.message : String(err)}). Continuing with v${current}.`));
+        return false;
+    }
+}
+/** Run self-update and immediately relaunch jexxxus in-place (--resume). */
+export async function updateAndRestartInPlace(resume = true) {
+    await runSelfUpdate({ force: true });
+    clearPendingUpdate();
+    const relaunchArgs = resume ? ["--resume"] : [];
+    const res = spawnSync("jexxxus", relaunchArgs, {
+        stdio: "inherit",
+        env: { ...process.env, JEXXXUS_AUTO_UPDATED: "1" },
+    });
+    process.exit(res.status ?? 0);
 }
 //# sourceMappingURL=updater.js.map

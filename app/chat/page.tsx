@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Send, User, Heart, Sparkles, Loader2, Settings, Key, X, ChevronDown, Shield, LogIn, Copy, Check, Pencil, Volume2, VolumeX, Paperclip, FileText, Image, Play, Globe, Menu, LogOut, Wand2, Plus, Terminal, RefreshCw, Eye, BookOpen, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { Send, Square, RotateCcw, PanelLeftClose, PanelLeftOpen, User, Heart, Sparkles, Loader2, Settings, Key, X, ChevronDown, Shield, LogIn, Copy, Check, Pencil, Volume2, VolumeX, Paperclip, FileText, Image, Play, Globe, Menu, LogOut, Wand2, Plus, Terminal, RefreshCw, Eye, BookOpen, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { useAuth, UserButton, SignInButton, useClerk } from "@/lib/auth-client";
 import CursorMotion from "@/components/CursorMotion";
 import MilkingAnimation from "@/components/MilkingAnimation";
@@ -196,8 +196,12 @@ export default function ChatInterface() {
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
   const [zoomImage, setZoomImage] = useState<{ url: string; name?: string } | null>(null);
   const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
+  const [isHeaderModelMenuOpen, setIsHeaderModelMenuOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [isHttps, setIsHttps] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const isNearBottomRef = useRef(true);
+  const headerModelMenuRef = useRef<HTMLDivElement | null>(null);
 
   const { 
     projects, 
@@ -832,10 +836,54 @@ const [globalContext, setGlobalContext] = useState("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProvider, mounted]);
 
-  // Auto-scroll to latest message (parity with BLXCKCHAT Mini)
+  // Responsive sidebar default + Mini handoff query params + click-outside for header model picker
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (typeof window === "undefined") return;
+    if (window.innerWidth < 768) {
+      setIsSidebarOpen(false);
+    }
+    const params = new URLSearchParams(window.location.search);
+    const handoffPrompt = params.get("prompt");
+    if (handoffPrompt) {
+      setInput(handoffPrompt);
+    }
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        headerModelMenuRef.current &&
+        !headerModelMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsHeaderModelMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Auto-scroll to latest message only when user is near bottom (don't fight manual scroll-up)
+  useEffect(() => {
+    if (isNearBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: isLoading ? "auto" : "smooth" });
+    }
   }, [messages, isLoading, currentChatId]);
+
+  const stopGeneration = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsLoading(false);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.isStreaming
+          ? {
+              ...m,
+              isStreaming: false,
+              text: m.text?.trim() ? m.text : "Generation stopped.",
+            }
+          : m,
+      ),
+    );
+  }, [setMessages]);
 
   const sendMessage = useCallback(async (overrideMessages?: Message[], aiMessageIdToRegenerate?: string) => {
     const messageList = overrideMessages || messages;
@@ -1133,26 +1181,120 @@ const [globalContext, setGlobalContext] = useState("");
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-accent to-pink-500 rounded-full flex items-center justify-center animate-pulse">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setIsSidebarOpen((v) => !v)}
+                className="p-2 rounded-full border border-border/70 bg-background/60 text-muted hover:text-foreground hover:border-accent/40 transition-colors shrink-0"
+                title={isSidebarOpen ? "Collapse sidebar" : "Open sidebar"}
+                aria-label={isSidebarOpen ? "Collapse sidebar" : "Open sidebar"}
+              >
+                {isSidebarOpen ? (
+                  <PanelLeftClose className="w-4 h-4" />
+                ) : (
+                  <PanelLeftOpen className="w-4 h-4" />
+                )}
+              </button>
+              <div className="w-10 h-10 bg-gradient-to-br from-accent to-pink-500 rounded-full flex items-center justify-center animate-pulse shrink-0">
                 <Sparkles className="w-5 h-5 text-background" />
               </div>
-              <div>
-                <h2 className="font-doc-body text-base font-semibold text-foreground">{activeProject ? activeProject.title : 'Luna Verde'}</h2>
-                <p className="font-doc-body text-sm text-muted flex items-center gap-2 flex-wrap">
-                  7.5 Hz • Real-time Context 
-                  {isConfigured && (
-                    <>
-                      <span className={`font-doc-body px-2 py-0.5 rounded-full text-xs bg-gradient-to-r ${provider.color} text-white font-medium`}>
-                        {provider.name}
-                      </span>
-                      <span className="font-doc-body px-2 py-0.5 rounded-full text-xs bg-accent/20 text-accent border border-accent/30">
-                        {providersConfig[activeProvider].model}
-                      </span>
-                    </>
+              <div className="min-w-0">
+                <h2 className="font-doc-body text-base font-semibold text-foreground truncate">{activeProject ? activeProject.title : 'Luna Verde'}</h2>
+                <div className="font-doc-body text-sm text-muted flex items-center gap-2 flex-wrap relative" ref={headerModelMenuRef}>
+                  <span className="hidden sm:inline">7.5 Hz • Real-time Context</span>
+                  <button
+                    type="button"
+                    onClick={() => setIsHeaderModelMenuOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs bg-accent/15 text-accent border border-accent/35 hover:bg-accent/25 transition-colors max-w-[260px]"
+                    title="Switch AI provider or model"
+                  >
+                    <span className={`inline-block w-2 h-2 rounded-full bg-gradient-to-r ${provider.color} shrink-0`} />
+                    <span className="font-medium truncate">{provider.name}</span>
+                    <span className="opacity-60">·</span>
+                    <span className="truncate font-mono text-[11px]">{providersConfig[activeProvider].model}</span>
+                    <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isHeaderModelMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {isHeaderModelMenuOpen && (
+                    <div className="absolute left-0 top-full mt-2 w-80 max-w-[90vw] rounded-2xl border border-border bg-surface/95 backdrop-blur-xl shadow-2xl p-3 z-50">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                          Quick Model Switcher
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsHeaderModelMenuOpen(false);
+                            setShowSettings(true);
+                          }}
+                          className="text-[11px] text-accent hover:underline"
+                        >
+                          API Keys →
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 mb-2.5">
+                        {(Object.keys(PROVIDERS) as Provider[])
+                          .filter((p) => !(isHttps && (p === 'ollama' || p === 'bonsai')))
+                          .map((p) => {
+                            const hasKey = p === 'bonsai' || p === 'kingdom' || !!providersConfig[p].apiKey;
+                            const isCurrent = p === activeProvider;
+                            return (
+                              <button
+                                key={p}
+                                type="button"
+                                onClick={() => {
+                                  persistConfig(p, providersConfig);
+                                }}
+                                className={`px-2 py-1 rounded-lg text-[11px] border transition-colors ${
+                                  isCurrent
+                                    ? 'bg-accent/20 border-accent text-accent font-semibold'
+                                    : hasKey
+                                      ? 'bg-background/60 border-border text-foreground hover:border-accent/40'
+                                      : 'bg-background/30 border-border/50 text-muted hover:text-foreground'
+                                }`}
+                              >
+                                {PROVIDERS[p].name.split(' ')[0]}
+                                {hasKey ? '' : ' · key'}
+                              </button>
+                            );
+                          })}
+                      </div>
+                      <div className="max-h-48 overflow-y-auto space-y-1 pr-1 slim-scrollbar">
+                        {(providersConfig[activeProvider].availableModels.length > 0
+                          ? providersConfig[activeProvider].availableModels
+                          : PROVIDERS[activeProvider].models
+                        ).map((modelId) => {
+                          const selected = providersConfig[activeProvider].model === modelId;
+                          return (
+                            <button
+                              key={modelId}
+                              type="button"
+                              onClick={() => {
+                                updateProviderConfig(activeProvider, { model: modelId });
+                                setIsHeaderModelMenuOpen(false);
+                                showEmpireToast({
+                                  title: "Model synced",
+                                  message: `${PROVIDERS[activeProvider].name} · ${modelId} synced across BLXCKCHAT & Mini.`,
+                                  variant: "success",
+                                  durationMs: 3000,
+                                });
+                              }}
+                              className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-mono transition-colors flex items-center justify-between ${
+                                selected
+                                  ? 'bg-accent/20 text-accent font-semibold'
+                                  : 'text-foreground/90 hover:bg-muted/15'
+                              }`}
+                            >
+                              <span className="truncate">{modelId}</span>
+                              {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
-                </p>
+                </div>
               </div>
             </div>
             
@@ -1595,27 +1737,67 @@ const [globalContext, setGlobalContext] = useState("");
         </AnimatePresence>
 
         <AuthGate requireAuth={REQUIRE_AUTH}>
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div
+            ref={scrollContainerRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+              isNearBottomRef.current = distanceFromBottom < 100;
+            }}
+            className="flex-1 overflow-y-auto p-4 space-y-4"
+          >
+          {messages.length === 0 && (
+            <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center px-4 py-8 max-w-xl mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-accent to-pink-500 flex items-center justify-center shadow-lg shadow-accent/20 mb-4">
+                <Sparkles className="w-6 h-6 text-background" />
+              </div>
+              <h3 className="font-doc-body text-lg font-semibold text-foreground mb-1">
+                {activeProject ? activeProject.title : "BLXCKCHAT"}
+              </h3>
+              <p className="font-doc-body text-sm text-muted mb-5">
+                Synced with your JEXXXUS vault, BLXCKBOOK, NXT, TV, and VEIL.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">
+                {[
+                  "Plan a date with a contact in my BLXCKBOOK",
+                  "What's new on JEXXXUS | TV?",
+                  "Summarize my recent BLXCKBOOK timeline",
+                ].map((starter) => (
+                  <button
+                    key={starter}
+                    type="button"
+                    onClick={() => {
+                      setInput(starter);
+                      inputRef.current?.focus();
+                    }}
+                    className="text-left p-3 rounded-xl border border-border bg-surface/70 hover:border-accent/50 hover:bg-accent/5 transition-colors text-xs text-foreground/90"
+                  >
+                    {starter}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <AnimatePresence mode="popLayout">
             {messages.map((message, index) => (
               <MilkingAnimation key={message.id} intensity={message.isStreaming ? "passionate" : "gentle"}>
                 <motion.div
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  transition={{ duration: 0.3, delay: index * 0.05 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.2, delay: Math.min(index * 0.025, 0.15) }}
                   className={`flex group relative ${message.sender === "user" ? "justify-end" : "justify-start"}`}
                 >
                   <motion.div
-                    className={`max-w-[80%] px-4 py-3 rounded-2xl shadow-sm relative transition-all ${
+                    className={`max-w-[88%] sm:max-w-[80%] px-4 py-3 rounded-2xl shadow-sm relative transition-all ${
                       message.sender === "user"
                         ? "bg-gradient-to-br from-accent to-pink-500 text-white shadow-accent/20"
                         : "bg-surface border border-border hover:border-accent/30"
                     }`}
                     whileHover={{ scale: 1.005 }}
                   >
-                    {/* Message Action Bar (Hover only) */}
-                    <div className={`absolute top-0 ${message.sender === "user" ? "-left-12" : "-right-12"} flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10`}>
+                    {/* Message Action Bar (visible on touch, hover on desktop) */}
+                    <div className={`absolute top-1 ${message.sender === "user" ? "-left-10 sm:-left-11" : "-right-10 sm:-right-11"} flex flex-col gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10`}>
                       <button 
                         onClick={() => {
                           navigator.clipboard.writeText(message.text);
@@ -1625,7 +1807,7 @@ const [globalContext, setGlobalContext] = useState("");
                         className="p-1.5 bg-surface border border-border rounded-lg text-muted hover:text-accent shadow-sm"
                         title="Copy message"
                       >
-                        {copiedId === message.id ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedId === message.id ? <Check className="w-3.5 h-3.5 text-accent" /> : <Copy className="w-3.5 h-3.5" />}
                       </button>
                       {message.sender === "other" && (
                         <button 
@@ -1653,7 +1835,7 @@ const [globalContext, setGlobalContext] = useState("");
                     </div>
 
                     {editingMessageId === message.id ? (
-                      <div className="flex flex-col gap-2 min-w-[300px]">
+                      <div className="flex flex-col gap-2 min-w-0 w-full sm:min-w-[280px]">
                         <textarea
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
@@ -1700,42 +1882,59 @@ const [globalContext, setGlobalContext] = useState("");
                     ) : (
                       <div className="flex flex-col relative group/content">
                         {message.versions && message.versions.length > 0 && (
-                          <div className="absolute -top-7 left-0 flex items-center gap-2 opacity-0 group-hover/content:opacity-100 transition-opacity bg-background/80 backdrop-blur rounded-full px-2 py-0.5 border border-white/5">
-                            <button 
+                          <div className="absolute -top-7 left-0 flex items-center gap-2 opacity-100 sm:opacity-0 sm:group-hover/content:opacity-100 transition-opacity bg-background/80 backdrop-blur rounded-full px-2 py-0.5 border border-white/5">
+                            <button
+                              type="button"
                               onClick={() => {
-                                const newIdx = Math.max(0, (message.currentVersionIndex || message.versions!.length) - 1);
-                                setMessages(prev => prev.map(m => m.id === message.id ? { 
-                                  ...m, 
-                                  text: newIdx === m.versions!.length ? (m.text) : m.versions![newIdx].content, 
-                                  currentVersionIndex: newIdx 
-                                } : m));
+                                setMessages((prev) =>
+                                  prev.map((m) => {
+                                    if (m.id !== message.id || !m.versions?.length) return m;
+                                    const versions =
+                                      m.currentVersionIndex === undefined ||
+                                      m.currentVersionIndex >= m.versions.length
+                                        ? m.versions[m.versions.length - 1]?.content === m.text
+                                          ? m.versions
+                                          : [...m.versions, { content: m.text, timestamp: m.timestamp, model: m.modelUsed, provider: m.providerUsed }]
+                                        : m.versions;
+                                    const curIdx = m.currentVersionIndex ?? versions.length - 1;
+                                    const newIdx = Math.max(0, curIdx - 1);
+                                    return {
+                                      ...m,
+                                      versions,
+                                      text: versions[newIdx].content,
+                                      currentVersionIndex: newIdx,
+                                    };
+                                  }),
+                                );
                               }}
-                              disabled={(message.currentVersionIndex || message.versions.length) === 0}
+                              disabled={(message.currentVersionIndex ?? message.versions.length - 1) === 0}
                               className="text-muted hover:text-white disabled:opacity-30 disabled:hover:text-muted transition-colors"
-                              title="Previous pattern"
+                              title="Previous version"
                             >
                               <ChevronLeft className="w-3.5 h-3.5" />
                             </button>
                             <span className="text-[10px] font-mono text-muted/80">
-                              {(message.currentVersionIndex ?? message.versions.length) + 1} / {message.versions.length + 1}
+                              {(message.currentVersionIndex ?? message.versions.length - 1) + 1} / {message.versions.length}
                             </span>
-                            <button 
+                            <button
+                              type="button"
                               onClick={() => {
-                                const newIdx = Math.min(message.versions!.length, (message.currentVersionIndex || message.versions!.length) + 1);
-                                setMessages(prev => prev.map(m => m.id === message.id ? { 
-                                  ...m, 
-                                  text: newIdx === m.versions!.length ? (() => { 
-                                    // Normally we don't store the final state in versions, so if we reach max, we show what it is now. Actually, if we hit max we just show the version array contents. Wait, the final version MUST be in versions if we pushed it! Wait, no. The active version is `text`.
-                                    // To simplify, if we go to `versions.length`, it should restore the LATEST text. 
-                                    const latest =  m.versions![m.versions!.length - 1]; // We don't have the original if we replaced text directly. Let's fix this in state! For now, fallback to the array.
-                                    return latest.content;
-                                  })() : m.versions![newIdx].content, 
-                                  currentVersionIndex: newIdx 
-                                } : m));
+                                setMessages((prev) =>
+                                  prev.map((m) => {
+                                    if (m.id !== message.id || !m.versions?.length) return m;
+                                    const curIdx = m.currentVersionIndex ?? m.versions.length - 1;
+                                    const newIdx = Math.min(m.versions.length - 1, curIdx + 1);
+                                    return {
+                                      ...m,
+                                      text: m.versions[newIdx].content,
+                                      currentVersionIndex: newIdx,
+                                    };
+                                  }),
+                                );
                               }}
-                              disabled={(message.currentVersionIndex ?? message.versions.length) === message.versions.length}
+                              disabled={(message.currentVersionIndex ?? message.versions.length - 1) >= message.versions.length - 1}
                               className="text-muted hover:text-white disabled:opacity-30 disabled:hover:text-muted transition-colors"
-                              title="Next pattern"
+                              title="Next version"
                             >
                               <ChevronRight className="w-3.5 h-3.5" />
                             </button>
@@ -1761,6 +1960,23 @@ const [globalContext, setGlobalContext] = useState("");
                               ),
                             }}
                           />
+                        )}
+                        {message.sender === "other" && !message.isStreaming && message.text.startsWith("💕 Oops:") && (
+                          <div className="mt-2 pt-2 border-t border-border/50 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const priorMessages = messages.slice(0, index);
+                                if (priorMessages.length > 0) {
+                                  void sendMessage(priorMessages, message.id);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-accent/15 text-accent border border-accent/30 hover:bg-accent/25 transition-colors"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              Retry
+                            </button>
+                          </div>
                         )}
                         {message.attachments && message.attachments.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-2">
@@ -1942,19 +2158,33 @@ const [globalContext, setGlobalContext] = useState("");
               className="font-doc-body flex-1 px-4 py-3 bg-surface border border-border rounded-[24px] focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:opacity-50 disabled:cursor-not-allowed resize-none min-h-[48px] overflow-y-auto w-full leading-snug"
             />
             <MilkingAnimation intensity={isLoading ? "gentle" : "passionate"}>
-              <motion.button
-                onClick={() => sendMessage()}
-                disabled={isLoading || !input.trim()}
-                className="px-6 py-3 bg-gradient-to-r from-accent to-pink-500 text-white rounded-full shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                {isLoading ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
+              {isLoading ? (
+                <motion.button
+                  type="button"
+                  onClick={stopGeneration}
+                  title="Stop generating"
+                  aria-label="Stop generating"
+                  className="px-5 py-3 bg-surface border border-accent/60 text-accent hover:bg-accent/15 rounded-full shadow-lg transition-colors"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  <Square className="w-4 h-4 fill-current" />
+                </motion.button>
+              ) : (
+                <motion.button
+                  type="button"
+                  onClick={() => {
+                    isNearBottomRef.current = true;
+                    sendMessage();
+                  }}
+                  disabled={!input.trim()}
+                  className="px-6 py-3 bg-gradient-to-r from-accent to-pink-500 text-white rounded-full shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
                   <Send className="w-5 h-5" />
-                )}
-              </motion.button>
+                </motion.button>
+              )}
             </MilkingAnimation>
           </div>
           <p className="text-center text-xs text-muted mt-2">

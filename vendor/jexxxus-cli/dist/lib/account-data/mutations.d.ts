@@ -90,6 +90,10 @@ export interface ContactEventMutationResult {
     message: string;
     eventId?: string;
 }
+export declare function buildEventDashboardLinks(eventDate: string): {
+    calendarUrl: string;
+    timelineUrl: string;
+};
 /**
  * Create an NXT contact_events row (a logged date/event), linked to a
  * vessel by name. Column names verified live against a real (throwaway
@@ -105,7 +109,26 @@ export declare function addContactEvent(session: AuthenticatedAccountSession, co
     eventType?: string;
     location?: string;
     notes?: string;
+    sendInvite?: boolean;
 }): Promise<ContactEventMutationResult>;
+/**
+ * Send a mutual date invite to a Clerk-linked contact AND log the organizer's
+ * own contact_events row so both parties see the shared experience.
+ */
+export declare function sendDateInvite(session: AuthenticatedAccountSession, contactName: string, fields: {
+    title: string;
+    eventDate: string;
+    eventType?: string;
+    location?: string;
+    notes?: string;
+}): Promise<ContactEventMutationResult>;
+/**
+ * Accept or decline a pending mutual date invite (public.event_invites).
+ * On accept: finds/creates linked vessel, logs contact_events (which mirrors to
+ * api.timeline_events), marks invite accepted (+10 pts), and restores any
+ * archived relationship tier.
+ */
+export declare function respondToDateInvite(session: AuthenticatedAccountSession, inviteId: string, accept: boolean): Promise<ContactEventMutationResult>;
 /** Update an NXT contact_events row, matched by id. */
 export declare function updateContactEvent(session: AuthenticatedAccountSession, eventId: string, updates: {
     title?: string;

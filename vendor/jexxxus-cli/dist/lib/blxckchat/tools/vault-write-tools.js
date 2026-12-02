@@ -8,7 +8,7 @@ import { executeToolViaApi, getJexxxusApiBaseUrl, syncBlxckbookExportViaApi, } f
 function shouldProxyWriteViaApi(session) {
     return Boolean(getJexxxusApiBaseUrl()) && (!session.blxckbook || session.mode === "api");
 }
-import { addContact, updateContact, deleteContact, addJournalEntry, updateJournalEntry, deleteJournalEntry, addContactEvent, updateContactEvent, deleteContactEvent, managePlaylist, syncBlxckbookExport, } from "../../account-data/mutations.js";
+import { addContact, updateContact, deleteContact, addJournalEntry, updateJournalEntry, deleteJournalEntry, addContactEvent, updateContactEvent, deleteContactEvent, sendDateInvite, respondToDateInvite, managePlaylist, syncBlxckbookExport, } from "../../account-data/mutations.js";
 import { exportVaultToDisk } from "../../account-data/export-to-disk.js";
 import { CONTACT_UPDATABLE_FIELD_LIST, CONTACT_UPDATE_PROPERTIES, } from "./contact-update-schema.js";
 function resolveContactUpdates(args) {
@@ -295,8 +295,10 @@ export const deleteJournalEntryTool = {
 };
 export const manageContactEventTool = {
     name: "manage_contact_event",
-    description: "Create, update, or delete an NXT logged date/event (contact_events), linked to a vessel by " +
-        "name for create. Requires /auth login.",
+    description: "Create, update, or delete an NXT logged date/event (contact_events, which mirrors to " +
+        "BLXCKBOOK api.timeline_events), linked to a vessel by name for create. Optionally set " +
+        "sendInvite=true to also send a mutual date invitation if the contact is on JEXXXUS. " +
+        "Returns clickable NXT Calendar and BLXCKBOOK Timeline URLs. Requires /auth login.",
     parameters: {
         type: "object",
         properties: {
@@ -304,10 +306,14 @@ export const manageContactEventTool = {
             contactName: { type: "string", description: "Vessel name — required for action=create" },
             eventId: { type: "string", description: "Event id — required for action=update/delete" },
             title: { type: "string", description: "Event title" },
-            eventDate: { type: "string", description: "ISO date string" },
+            eventDate: { type: "string", description: "ISO date string (e.g. 2026-12-15T19:00:00Z)" },
             eventType: { type: "string", description: "Event category (default: date)" },
             location: { type: "string", description: "Event location" },
             notes: { type: "string", description: "Event notes" },
+            sendInvite: {
+                type: "boolean",
+                description: "When true on create, also send a mutual date invitation to a Clerk-linked JEXXXUS contact",
+            },
         },
         required: ["action"],
     },
@@ -338,6 +344,8 @@ export const manageContactEventTool = {
                 fields.location = args.location;
             if (typeof args.notes === "string")
                 fields.notes = args.notes;
+            if (typeof args.sendInvite === "boolean")
+                fields.sendInvite = args.sendInvite;
             const result = await addContactEvent(resolved.session, contactName, fields);
             return result.message;
         }
@@ -363,6 +371,59 @@ export const manageContactEventTool = {
         if (!eventId)
             return "Error: eventId is required for action=delete.";
         const result = await deleteContactEvent(resolved.session, eventId);
+        return result.message;
+    },
+};
+export const manageDateInviteTool = {
+    name: "manage_date_invite",
+    description: "Send a mutual date invitation to a linked JEXXXUS contact (creating the shared event on " +
+        "your calendar too and awarding +5 Relationship Points), or accept/decline a pending date " +
+        "invitation from list_notifications (+10 pts on accept). Returns clickable NXT Calendar and " +
+        "BLXCKBOOK Timeline URLs. Requires /auth login.",
+    parameters: {
+        type: "object",
+        properties: {
+            action: { type: "string", enum: ["send", "accept", "decline"] },
+            contactName: { type: "string", description: "Contact name — required for action=send" },
+            inviteId: { type: "string", description: "Pending invite ID — required for action=accept/decline" },
+            title: { type: "string", description: "Date title — required for action=send" },
+            eventDate: { type: "string", description: "ISO date string — required for action=send" },
+            location: { type: "string", description: "Date location (optional)" },
+            notes: { type: "string", description: "Date notes (optional)" },
+        },
+        required: ["action"],
+    },
+    requiresConfirmation: true,
+    async execute(args) {
+        const action = String(args.action ?? "");
+        if (!["send", "accept", "decline"].includes(action)) {
+            return "Error: action must be one of send, accept, decline.";
+        }
+        const resolved = await resolveAuthenticatedAccountSession();
+        if (!resolved.ok)
+            return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "manage_date_invite", args, true);
+        }
+        if (action === "send") {
+            const contactName = String(args.contactName ?? "").trim();
+            const title = typeof args.title === "string" ? args.title.trim() : "";
+            const eventDate = typeof args.eventDate === "string" ? args.eventDate.trim() : "";
+            if (!contactName || !title || !eventDate) {
+                return "Error: contactName, title, and eventDate are required for action=send.";
+            }
+            const fields = { title, eventDate };
+            if (typeof args.location === "string")
+                fields.location = args.location;
+            if (typeof args.notes === "string")
+                fields.notes = args.notes;
+            const result = await sendDateInvite(resolved.session, contactName, fields);
+            return result.message;
+        }
+        const inviteId = String(args.inviteId ?? "").trim();
+        if (!inviteId)
+            return `Error: inviteId is required for action=${action}.`;
+        const result = await respondToDateInvite(resolved.session, inviteId, action === "accept");
         return result.message;
     },
 };

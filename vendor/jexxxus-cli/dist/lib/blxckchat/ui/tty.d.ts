@@ -34,7 +34,13 @@ export declare function prepareStdinForTui(): void;
 export declare function pauseBlessedForConsole(screen: blessed.Widgets.Screen): () => void;
 /** Ctrl+Z style suspend — uses blessed program.sigtstp when available. */
 export declare function suspendBlessedToShell(screen: blessed.Widgets.Screen, onResume?: () => void): void;
-/** ANSI belt-and-suspenders when blessed teardown is partial or unavailable. */
+/**
+ * Exhaustive ANSI terminal reset (Kilo Code / Pi Agent pattern).
+ * Disables all mouse modes, bracketed paste, focus reporting, Kitty keyboard
+ * protocol, restores cursor & normal screen buffer, and resets SGR attributes.
+ */
+export declare function getTerminalResetSequences(): string;
+/** ANSI belt-and-suspenders when TUI teardown is partial or unavailable. */
 export declare function writeTerminalResetSequences(): void;
 /** Tear down a blessed screen and restore a normal cooked TTY for readline / shell. */
 export declare function teardownBlessedScreen(screen?: blessed.Widgets.Screen): void;

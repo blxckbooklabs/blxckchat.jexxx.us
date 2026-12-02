@@ -18,13 +18,14 @@ import { buildChromeDigestPlain, buildTuISnapshotWithChrome, } from "./renderer/
 import { copyToClipboard, getChromeDigestPath, getSnapshotPath, writeChromeDigest, writeSnapshot, } from "./session/tui-snapshot.js";
 import { coerceSlashLine } from "./slash/coerce.js";
 import { dispatchSlashCommand, isSlashCommand, parseSlashInput, } from "./slash/handler.js";
-import { renderCleanExitScreen } from "./tty.js";
-import { getCurrentVersion } from "../../updater.js";
+import { renderCleanExitScreen, writeTerminalResetSequences } from "./tty.js";
+import { checkForUpdate, getCurrentVersion, recordPendingUpdate, updateAndRestartInPlace, } from "../../updater.js";
 import { getDivinityPersonaById } from "../divinities/source.js";
 import { MessageQueue } from "./message-queue.js";
-import { logCrash } from "../crash-log.js";
+import { consumeRecentCrashNotice, logCrash } from "../crash-log.js";
 import { openExternalEditor } from "./external-editor.js";
 import { createDyeTui } from "./dye/dye-adapter.js";
+import { applyTuiStory } from "./dye/story-mode.js";
 export async function startTerminalChat(provider, tools, options) {
     const creds = loadCredentials({ quiet: true });
     const authLabel = creds
@@ -749,16 +750,21 @@ export async function startTerminalChat(provider, tools, options) {
             else {
                 const msg = err instanceof Error ? err.message : "Unknown error";
                 const isProviderQuotaOrAuth = /\b(401|402|403|429)\b|usage credits|spending limit|rate limit|free usage limit|invalid api key|unauthorized/i.test(msg);
-                if (!isProviderQuotaOrAuth) {
+                const isProviderTransient = /\b(502|503|504)\b|service unavailable|overloaded|bad gateway|gateway timeout/i.test(msg);
+                if (!isProviderQuotaOrAuth && !isProviderTransient) {
                     logCrash(`runAgent turn (provider: ${activeConfig.provider}/${activeConfig.model})`, err);
                 }
                 tui.messageBox.cancelInFlightAssistant();
                 tui.messageBox.appendError(isProviderQuotaOrAuth
                     ? `${activeConfig.provider}/${activeConfig.model}: ${msg}\n   Tip: switch providers with /provider or models with /model.`
-                    : `[ERROR] ${msg} — full trace: ~/.jexxxus/crash.log`);
+                    : isProviderTransient
+                        ? `${activeConfig.provider}/${activeConfig.model}: Provider temporarily unavailable (${msg}).\n   Tip: retry in a moment or switch with /provider or /model.`
+                        : `[ERROR] ${msg} — full trace: ~/.jexxxus/crash.log`);
                 tui.statusBar.setMessage(isProviderQuotaOrAuth
                     ? "Provider quota/auth limit — run /provider to switch"
-                    : `Error: ${msg}`);
+                    : isProviderTransient
+                        ? "Provider temporarily unavailable — retry or /provider"
+                        : `Error: ${msg}`);
             }
         }
         finally {
@@ -850,6 +856,25 @@ export async function startTerminalChat(provider, tools, options) {
         onSetupProvider: (catalogId) => void openProviderPicker(catalogId),
         onOpenDivinityPicker: () => void openDivinityPicker(),
         onOpenAuthPicker: () => void openAuthPicker(),
+        onUpdateAndRestart: () => {
+            if (exiting)
+                return;
+            exiting = true;
+            if (glitchTimer) {
+                clearInterval(glitchTimer);
+                glitchTimer = null;
+            }
+            persistSessionState();
+            try {
+                tui.clear();
+                tui.unmount();
+            }
+            catch {
+                // ignore
+            }
+            writeTerminalResetSequences();
+            void updateAndRestartInPlace(session.messages.length > 0);
+        },
     };
     const tui = createDyeTui({
         callbacks,
@@ -857,7 +882,11 @@ export async function startTerminalChat(provider, tools, options) {
     });
     await tui.ready();
     tui.topBar.setSubtitle(options.providerLabel ?? `${activeConfig.provider}/${activeConfig.model}`);
-    if (options.resume && session.messages.length > 0) {
+    const storyEnv = process.env.JEXXXUS_TUI_STORY?.trim();
+    if (storyEnv) {
+        applyTuiStory(tui.store, storyEnv);
+    }
+    else if (options.resume && session.messages.length > 0) {
         tui.messageBox.replaySession(session);
         tui.messageBox.appendSystem(`Resumed autosave (${session.messages.length} messages, ${session.conversationHistory.length} history turns).`);
     }
@@ -865,6 +894,25 @@ export async function startTerminalChat(provider, tools, options) {
         showIdleHero();
     }
     syncSnapshot();
+    const crashNotice = consumeRecentCrashNotice();
+    if (crashNotice) {
+        tui.store.showToast(crashNotice, "error");
+    }
+    // Background update check: record pending update for auto-update on next launch
+    // AND show a clickable toast ("click or Ctrl+U to update & restart").
+    void checkForUpdate()
+        .then((info) => {
+        if (!info.updateAvailable || !info.latestVersion)
+            return;
+        recordPendingUpdate(info.latestVersion);
+        tui.store.showToast(`✦ Update v${info.latestVersion} available — click or Ctrl+U to update & restart`, "info", {
+            onClick: () => callbacks.onUpdateAndRestart?.(),
+            durationMs: 12_000,
+        });
+    })
+        .catch(() => {
+        // silent when offline
+    });
     glitchTimer = setInterval(() => {
         tui.topBar.tickGlitch();
         tui.store.notify();

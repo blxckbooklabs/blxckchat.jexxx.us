@@ -13,6 +13,7 @@ import { HotkeysOverlay } from "./HotkeysOverlay.js";
 import { PickerOverlay } from "./PickerOverlay.js";
 import { PromptOverlay } from "./PromptOverlay.js";
 import { DeviceLoginOverlay } from "./DeviceLoginOverlay.js";
+import { applyAtMentionCompletion, buildCommandPaletteActions, getAtMentionSuggestions, } from "./command-palette.js";
 import { detectSlashInputMode, getCommandSuggestions, } from "../slash/autocomplete.js";
 import { SlashPopup } from "./SlashPopup.js";
 import { lineScrollStep, pageScrollDelta, halfPageScrollDelta, } from "../components/scroll-state.js";
@@ -28,6 +29,8 @@ export const DyeApp = ({ store, callbacks, initialInputValue = "", overlayRef, }
     const [slashSelectedIndex, setSlashSelectedIndex] = React.useState(0);
     const [messageFocus, setMessageFocus] = React.useState(false);
     const previousStatusRef = React.useRef("");
+    const escInterruptUntilRef = React.useRef(0);
+    const escInterruptTimerRef = React.useRef(null);
     const [pickerState, setPickerState] = React.useState(null);
     const [pickerFilterFocused, setPickerFilterFocused] = React.useState(false);
     const [filterCursorPos, setFilterCursorPos] = React.useState(0);
@@ -930,7 +933,9 @@ export const DyeApp = ({ store, callbacks, initialInputValue = "", overlayRef, }
                         return;
                     }
                     const cmdName = s.label.replace(/^\//, "");
-                    const newValue = `/${cmdName} `;
+                    const newValue = s.label.startsWith("@")
+                        ? applyAtMentionCompletion(inputValue, s.label)
+                        : `/${cmdName} `;
                     store.inputValue = newValue;
                     setInputValue(newValue);
                 }
@@ -952,10 +957,53 @@ export const DyeApp = ({ store, callbacks, initialInputValue = "", overlayRef, }
                 return;
             }
             if (store.isProcessing) {
-                callbacks.onAbort();
+                const now = Date.now();
+                if (now <= escInterruptUntilRef.current) {
+                    escInterruptUntilRef.current = 0;
+                    if (escInterruptTimerRef.current) {
+                        clearTimeout(escInterruptTimerRef.current);
+                        escInterruptTimerRef.current = null;
+                    }
+                    callbacks.onAbort();
+                }
+                else {
+                    previousStatusRef.current = store.statusMessage;
+                    escInterruptUntilRef.current = now + 1800;
+                    store.setStatusMessage("Esc again to interrupt");
+                    if (escInterruptTimerRef.current)
+                        clearTimeout(escInterruptTimerRef.current);
+                    escInterruptTimerRef.current = setTimeout(() => {
+                        escInterruptUntilRef.current = 0;
+                        if (store.statusMessage === "Esc again to interrupt") {
+                            store.setStatusMessage(previousStatusRef.current || "? hotkeys · / commands · esc abort");
+                        }
+                    }, 1800);
+                }
             }
             else {
                 callbacks.onEscape();
+            }
+            return;
+        }
+        if (key.ctrl && input === "o") {
+            store.toggleToolsExpanded();
+            return;
+        }
+        if (key.ctrl && input === "u") {
+            callbacks.onUpdateAndRestart?.();
+            return;
+        }
+        if (key.ctrl && input === "k") {
+            const actions = buildCommandPaletteActions(callbacks, () => store.toggleToolsExpanded());
+            if (overlayRef?.current) {
+                void overlayRef.current
+                    .showPicker(actions.map((a) => a.item), { title: "Command Palette (Ctrl+K)" })
+                    .then((picked) => {
+                    if (!picked)
+                        return;
+                    const match = actions.find((a) => a.id === picked.id);
+                    match?.run();
+                });
             }
             return;
         }
@@ -1131,10 +1179,12 @@ export const DyeApp = ({ store, callbacks, initialInputValue = "", overlayRef, }
             }
         }
         else {
-            setSlashSuggestions([]);
+            const mentions = getAtMentionSuggestions(value);
+            setSlashSuggestions(mentions);
+            setSlashSelectedIndex(0);
         }
     }, [store]);
-    return (_jsx(AlternateScreen, { mouseTracking: true, children: _jsxs(Box, { width: termWidth, height: termHeight, flexDirection: "column", backgroundColor: THEME.bg, children: [_jsx(TopBar, { subtitle: store.subtitle, glitchSeed: store.glitchSeed }), _jsx(Box, { ref: messageAreaRef, flexGrow: 1, flexDirection: "column", backgroundColor: THEME.bgInset, children: _jsx(MessageView, { store: store, scrollOffset: store.scrollOffset, onScroll: (offset) => store.setScrollOffset(offset), terminalWidth: termWidth, terminalHeight: termHeight, viewportHeight: messageAreaHeight }) }), _jsx(StatusBar, { message: store.statusMessage, messageFocus: messageFocus }), _jsx(SlashPopup, { suggestions: slashSuggestions, selectedIndex: slashSelectedIndex, visible: slashSuggestions.length > 0 }), _jsx(InputView, { value: inputValue, onChange: handleInputChange, onSubmit: handleSubmit, onEscape: () => { }, disabled: overlayActive, slashVisible: slashSuggestions.length > 0, messageFocus: messageFocus }), _jsx(PickerOverlay, { state: pickerState
+    return (_jsx(AlternateScreen, { mouseTracking: true, children: _jsxs(Box, { width: termWidth, height: termHeight, flexDirection: "column", backgroundColor: THEME.bg, children: [_jsx(TopBar, { subtitle: store.subtitle, glitchSeed: store.glitchSeed, terminalWidth: termWidth }), _jsx(Box, { ref: messageAreaRef, flexGrow: 1, flexDirection: "column", backgroundColor: THEME.bgInset, children: _jsx(MessageView, { store: store, scrollOffset: store.scrollOffset, onScroll: (offset) => store.setScrollOffset(offset), terminalWidth: termWidth, terminalHeight: termHeight, viewportHeight: messageAreaHeight }) }), _jsx(StatusBar, { message: store.statusMessage, messageFocus: messageFocus, terminalWidth: termWidth, scrollOffset: store.scrollOffset, usedTokens: store.getEstimatedTokens(), contextWindow: store.contextWindowTokens }), _jsx(SlashPopup, { suggestions: slashSuggestions, selectedIndex: slashSelectedIndex, visible: slashSuggestions.length > 0 }), _jsx(InputView, { value: inputValue, onChange: handleInputChange, onSubmit: handleSubmit, onEscape: () => { }, disabled: overlayActive, slashVisible: slashSuggestions.length > 0, messageFocus: messageFocus }), _jsx(PickerOverlay, { state: pickerState
                         ? (() => {
                             const filtered = filterPickerItems(pickerState.items, typedQuery);
                             const len = Math.max(filtered.length, 0);
@@ -1143,6 +1193,6 @@ export const DyeApp = ({ store, callbacks, initialInputValue = "", overlayRef, }
                                 : Math.min(pickerState.selectedIndex, len - 1);
                             return { ...pickerState, selectedIndex: si, filterQuery: typedQuery, filterCursorPos: pickerFilterFocused ? filterCursorPos : undefined, filterSelectionStart: pickerFilterFocused ? (filterSelectionStart ?? undefined) : undefined };
                         })()
-                        : null, filterFocused: pickerFilterFocused }), _jsx(PromptOverlay, { state: promptState ? { ...promptState, cursorPos: promptCursorPos, selectionStart: promptSelectionStart ?? undefined } : null }), deviceLoginText ? (_jsx(DeviceLoginOverlay, { state: { status: deviceLoginText } })) : null, _jsx(ConfirmModal, { dialog: store.confirmDialog }), store.searchVisible ? _jsx(SearchOverlay, { query: typedQuery, cursorPos: searchCursorPos, selectionStart: searchSelectionStart ?? undefined }) : null, store.hotkeysVisible ? _jsx(HotkeysOverlay, {}) : null, _jsx(ToastView, { message: store.toast?.message ?? null, variant: store.toast?.variant ?? "info", onDismiss: () => store.dismissToast() })] }) }));
+                        : null, filterFocused: pickerFilterFocused }), _jsx(PromptOverlay, { state: promptState ? { ...promptState, cursorPos: promptCursorPos, selectionStart: promptSelectionStart ?? undefined } : null }), deviceLoginText ? (_jsx(DeviceLoginOverlay, { state: { status: deviceLoginText } })) : null, _jsx(ConfirmModal, { dialog: store.confirmDialog }), store.searchVisible ? _jsx(SearchOverlay, { query: typedQuery, cursorPos: searchCursorPos, selectionStart: searchSelectionStart ?? undefined }) : null, store.hotkeysVisible ? _jsx(HotkeysOverlay, {}) : null, _jsx(ToastView, { message: store.toast?.message ?? null, variant: store.toast?.variant ?? "info", onDismiss: () => store.dismissToast(), onClick: store.toast?.onClick, durationMs: store.toast?.durationMs })] }) }));
 };
 //# sourceMappingURL=DyeApp.js.map

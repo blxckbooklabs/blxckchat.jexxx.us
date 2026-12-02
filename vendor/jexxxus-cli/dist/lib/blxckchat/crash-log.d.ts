@@ -8,4 +8,10 @@
  */
 export declare function logCrash(context: string, err: unknown): void;
 export declare function getCrashLogPath(): string;
+/**
+ * Pi Agent startup crash-recovery notice: if ~/.jexxxus/crash.log was written
+ * recently and hasn't been acknowledged yet, returns a concise one-line notice
+ * and marks it acknowledged so it only surfaces once.
+ */
+export declare function consumeRecentCrashNotice(maxAgeMs?: number): string | null;
 //# sourceMappingURL=crash-log.d.ts.map

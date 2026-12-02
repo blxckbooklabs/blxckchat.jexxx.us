@@ -714,8 +714,8 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
             )}
           </div>
 
-          <div className="flex justify-end pt-2 border-t border-border/50 shrink-0 md:hidden">
-            <button onClick={() => setIsOpen(false)} className="p-1 text-muted hover:text-foreground" aria-label="Close sidebar">
+          <div className="flex justify-end pt-2 border-t border-border/50 shrink-0">
+            <button onClick={() => setIsOpen(false)} className="p-1 text-muted hover:text-foreground" aria-label="Close sidebar" title="Close sidebar">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -763,7 +763,7 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                       {isRenaming ? (
                         <button onClick={(e) => { e.stopPropagation(); commitRename(project.id); }} className="p-1 text-accent">
                           <Check className="w-3 h-3" />
@@ -837,7 +837,7 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
                                 </span>
                               )}
 
-                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                                 {renamingChatId === chat.id ? (
                                   <button onClick={(e) => { e.stopPropagation(); commitChatRename(chat.id); }} className="p-1 text-accent">
                                     <Check className="w-3 h-3" />
@@ -866,19 +866,7 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
         </div>
       </motion.div>
 
-      {/* Open sidebar button when closed */}
-      <AnimatePresence>
-        {!isOpen && (
-          <motion.button
-            initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
-            onClick={() => setIsOpen(true)}
-            className="fixed top-20 left-4 z-40 p-2 bg-surface border border-border rounded-full shadow-lg text-muted hover:text-foreground transition-colors"
-            title="Open Projects"
-          >
-            <PanelLeftOpen className="w-5 h-5" />
-          </motion.button>
-        )}
-      </AnimatePresence>
+      {/* Sidebar reopen button is now docked in the chat header */}
 
       {/* Custom Persona Modal */}
       <AnimatePresence>

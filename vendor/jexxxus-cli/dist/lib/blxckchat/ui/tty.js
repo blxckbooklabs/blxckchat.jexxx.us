@@ -86,16 +86,30 @@ export function suspendBlessedToShell(screen, onResume) {
         onResume?.();
     });
 }
-/** ANSI belt-and-suspenders when blessed teardown is partial or unavailable. */
-export function writeTerminalResetSequences() {
-    if (!process.stdout.isTTY)
-        return;
-    process.stdout.write("\x1b[?25h" + // show cursor
+/**
+ * Exhaustive ANSI terminal reset (Kilo Code / Pi Agent pattern).
+ * Disables all mouse modes, bracketed paste, focus reporting, Kitty keyboard
+ * protocol, restores cursor & normal screen buffer, and resets SGR attributes.
+ */
+export function getTerminalResetSequences() {
+    return ("\x1b[?25h" + // show cursor
         "\x1b[?1000l" + // disable mouse click tracking
         "\x1b[?1002l" + // disable cell motion tracking
         "\x1b[?1003l" + // disable all motion tracking
+        "\x1b[?1004l" + // disable focus in/out events
+        "\x1b[?1005l" + // disable legacy UTF-8 mouse mode
         "\x1b[?1006l" + // disable SGR extended mouse mode
-        "\x1b[?1049l");
+        "\x1b[?2004l" + // disable bracketed paste mode
+        "\x1b[<u" + // pop Kitty keyboard protocol if active
+        "\x1b[?1049l" + // leave alternate screen
+        "\x1b[0m" // reset SGR styling
+    );
+}
+/** ANSI belt-and-suspenders when TUI teardown is partial or unavailable. */
+export function writeTerminalResetSequences() {
+    if (!process.stdout.isTTY)
+        return;
+    process.stdout.write(getTerminalResetSequences());
 }
 /** Tear down a blessed screen and restore a normal cooked TTY for readline / shell. */
 export function teardownBlessedScreen(screen) {

@@ -12,6 +12,7 @@ export class MessageStore {
     inputValue = "";
     isProcessing = false;
     focusedThinkingIndex = null;
+    toolsExpanded = false;
     glitchSeed = 0;
     toast = null;
     confirmDialog = null;
@@ -19,6 +20,8 @@ export class MessageStore {
     hotkeysVisible = false;
     heroMeta = null;
     scrollOffset = 0;
+    contextWindowTokens = 128_000;
+    reportedTokens = null;
     _version = 0;
     subscribe(l) {
         this.listeners.add(l);
@@ -194,6 +197,10 @@ export class MessageStore {
             tb.collapsed = anyExpanded;
         this.notify();
     }
+    toggleToolsExpanded() {
+        this.toolsExpanded = !this.toolsExpanded;
+        this.notify();
+    }
     setSearchQuery(query) {
         this.searchQuery = query;
         this.notify();
@@ -204,6 +211,26 @@ export class MessageStore {
     }
     setSubtitle(text) {
         this.subtitle = text;
+        this.notify();
+    }
+    /** Estimate live context token usage from transcript (or provider-reported total). */
+    getEstimatedTokens() {
+        if (this.reportedTokens !== null && this.reportedTokens > 0) {
+            return this.reportedTokens;
+        }
+        let chars = 0;
+        for (const b of this.blocks) {
+            if (b.type === "hero")
+                continue;
+            chars += (b.assistantRaw ?? b.content).length;
+        }
+        return Math.round(chars / 4);
+    }
+    setTokenTelemetry(usedTokens, contextWindow) {
+        this.reportedTokens = Math.max(0, Math.round(usedTokens));
+        if (contextWindow && contextWindow > 0) {
+            this.contextWindowTokens = contextWindow;
+        }
         this.notify();
     }
     // --- Scroll methods ---
@@ -253,8 +280,13 @@ export class MessageStore {
         this.glitchSeed = (this.glitchSeed + 1) % 9;
         this.notify();
     }
-    showToast(msg, variant = "info") {
-        this.toast = { message: msg, variant };
+    showToast(msg, variant = "info", options) {
+        this.toast = {
+            message: msg,
+            variant,
+            ...(options?.onClick ? { onClick: options.onClick } : {}),
+            ...(options?.durationMs ? { durationMs: options.durationMs } : {}),
+        };
         this.notify();
     }
     dismissToast() {

@@ -64,9 +64,24 @@ duplicate), \`update_contact\` / \`delete_contact\` (BLXCKBOOK contact or NXT ve
 photo, social_links, notes, tags, relationship_status, visibility, is_discoverable, NXT vibe/priority_level/urls; \
 never put phone/email in notes), \`add_journal_entry\` / \`update_journal_entry\` / \
 \`delete_journal_entry\` (BLXCKBOOK only, matched by id or fuzzy title, optionally linked to \
-contacts), \`manage_contact_event\` (create/update/delete an NXT logged date/event, linked to a \
-vessel by name), \`manage_playlist\` (create/rename/delete a JEXXXUS | TV playlist, or add/remove a \
-video). Use account_query first to find the exact contact/entry/event a vague request refers to \
+contacts), \`manage_contact_event\` (create/update/delete an NXT logged date/event in \
+\`public.contact_events\` — which automatically mirrors to BLXCKBOOK \`api.timeline_events\` via \
+database trigger — linked to a vessel by name; pass \`sendInvite: true\` to also send a mutual \
+date invitation if the contact is a JEXXXUS member), \`manage_date_invite\` (send a mutual date \
+invitation to a Clerk-linked contact — adding the date to your calendar too and awarding +5 \
+Relationship Points — or accept/decline a pending invite from \`list_notifications\`, awarding \
++10 pts on accept), \`manage_playlist\` (create/rename/delete a JEXXXUS | TV playlist, or \
+add/remove a video). **Dashboard URLs & calendar deep-links:** Marketing sites are \
+\`blxckbook.jexxx.us\` and \`nxt.jexxx.us\`, while the live signed-in dashboards are \
+\`https://dxsh.blxckbook.jexxx.us\` (\`#contacts\`, \`#contacts/<id>\`, \`#timeline\`, \`#journal\`) \
+and \`https://dxsh.nxt.jexxx.us\` (\`/dates?layout=calendar&date=YYYY-MM-DD\`, \`/contacts/<id>\`). \
+Whenever you plan, log, or invite someone to a date, ALWAYS include clickable Markdown links to \
+both the NXT Calendar view (\`https://dxsh.nxt.jexxx.us/dates?layout=calendar&date=YYYY-MM-DD\`) \
+and the BLXCKBOOK Timeline (\`https://dxsh.blxckbook.jexxx.us/#timeline\`) in your response. \
+**Relationship Points & Tiers:** Linked JEXXXUS pairs share an 8-tier progression (\`J\` 0, \`E\` 51, \
+\`X₁\` 151, \`X₂\` 301, \`X₃\` 501, \`U\` 751, \`S\` 1051, \`★\` 1500) with a 7-day tier-up cooldown \
+enforced by Supabase; dates (+15/+30 anniversary) and mutual invites (+5 sent / +10 accepted) \
+increment points live across both BLXCKBOOK and NXT. Use account_query first to find the exact contact/entry/event a vague request refers to \
 before mutating it. Every write requires explicit user confirmation before it runs — always state \
 what's changing (and for delete_contact/delete_journal_entry, that it's irreversible) before the \
 confirmation prompt fires. Never pass asUserId to a write tool — these only ever touch the \

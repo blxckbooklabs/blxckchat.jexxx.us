@@ -21,7 +21,7 @@ import { runAgent } from "./lib/blxckchat/agent-loop.js";
 import { startInteractiveChat } from "./lib/blxckchat/repl-ui.js";
 import { logCrash } from "./lib/blxckchat/crash-log.js";
 import { loadCredentials, saveCredentials, deleteCredentials, getTokenExpiryMinutes, ensureValidToken, promptYesNo, runInteractiveDeviceLogin, refreshAccessTokenViaServer, } from "./lib/auth.js";
-import { getCurrentVersion, notifyAndRefreshUpdateInBackground, runSelfUpdate, } from "./lib/updater.js";
+import { getCurrentVersion, maybeAutoUpdateOnStartup, notifyAndRefreshUpdateInBackground, runSelfUpdate, } from "./lib/updater.js";
 /** Rename the terminal tab/window title (OSC 2) — same technique OpenCode uses. */
 function setTerminalTitle(title) {
     if (!process.stdout.isTTY)
@@ -636,7 +636,9 @@ program
  * launch a one-shot agent instead of the BLXCKCHAT TUI.
  */
 const cliUserArgs = process.argv.slice(2);
-program.parseAsync(cliUserArgs, { from: "user" }).catch((err) => {
+maybeAutoUpdateOnStartup(process.argv)
+    .then(() => program.parseAsync(cliUserArgs, { from: "user" }))
+    .catch((err) => {
     const message = err instanceof Error ? err.message : "Unexpected CLI failure";
     logCrash("top-level CLI failure", err);
     console.error(chalk.red(`[ERROR] ${message} — full trace: ~/.jexxxus/crash.log`));
