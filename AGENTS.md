@@ -17,7 +17,7 @@ Owned by the JEXXXUS Ecosystem team (Supreme Authority).
   - `public.blxckchat_projects`
   - `public.blxckchat_chats`
   - `public.blxckchat_user_settings` (for BYOK settings persistence)
-- **Monetization**: Integrated with Paddle for subscription tiers: FREE → Mistress ($33) → Concu-bae-bae ($66) → Mid-Wife ($99).
+- **Monetization**: Unified 2-tier JEXXXUS model: **Free Forever (\$0)** → **Devotee (\$27/mo, all-inclusive stack)** with platform-native xAI Grok inference via `lib/devotee-entitlement.ts` (grandfathers legacy Mistress/Concu-bae-bae/Mid-Wife tiers; BYOK still supported as optional override).
 - **Ecosystem Integration**: Vendors `jexxxus-cli` under `vendor/jexxxus-cli` for runtime imports inside `/api/agent` and `/api/mini/agent` (Kingdom Agent: VEIL, TV, Bible, Law, Docs, signed-in vault CRUD). Run `scripts/sync-vendor-cli.sh` to keep CLI runtime in parity. Mini uses Bearer JWT + server-side BYOK; full chat uses cookie session + client BYOK headers.
 - **Account CRUD**: The Kingdom Agent (`lib/kingdom-agent/`) provides Clerk account-level CRUD for BLXCKBOOK/NXT via the CLI tool registry (`buildToolRegistry({includeAccountQuery: true})`). Two session paths:
   - **Cookie path** (`resolveWebAccountSession`): Reads `__session` cookie, refreshes on each Supabase call via `getServerSessionToken()`

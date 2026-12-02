@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Send, Square, RotateCcw, PanelLeftClose, PanelLeftOpen, User, Heart, Sparkles, Loader2, Settings, Key, X, ChevronDown, Shield, LogIn, Copy, Check, Pencil, Volume2, VolumeX, Paperclip, FileText, Image, Play, Globe, Menu, LogOut, Wand2, Plus, Terminal, RefreshCw, Eye, BookOpen, ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { useAuth, UserButton, SignInButton, useClerk } from "@/lib/auth-client";
+import { useAuth, useUser, UserButton, SignInButton, useClerk } from "@/lib/auth-client";
 import CursorMotion from "@/components/CursorMotion";
 import MilkingAnimation from "@/components/MilkingAnimation";
 import ShootingStars from "@/components/ShootingStars";
@@ -171,6 +171,15 @@ const PROVIDERS = {
   },
 };
 
+const HERMES_TTS_VOICES = [
+  { id: 'en-US-AriaNeural', label: 'Aria (US Female — Default)' },
+  { id: 'en-US-JennyNeural', label: 'Jenny (US Female)' },
+  { id: 'en-US-AndrewNeural', label: 'Andrew (US Male)' },
+  { id: 'en-US-BrianNeural', label: 'Brian (US Male)' },
+  { id: 'en-US-GuyNeural', label: 'Guy (US Male)' },
+  { id: 'en-GB-SoniaNeural', label: 'Sonia (UK Female)' },
+] as const;
+
 const HEADER_KEYS: Record<Provider, string> = {
   openai: 'x-openai-key',
   anthropic: 'x-anthropic-key',
@@ -197,7 +206,9 @@ export default function ChatInterface() {
   const [zoomImage, setZoomImage] = useState<{ url: string; name?: string } | null>(null);
   const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
   const [isHeaderModelMenuOpen, setIsHeaderModelMenuOpen] = useState(false);
+  const [ttsVoice, setTtsVoice] = useState<string>('en-US-AriaNeural');
   const [modelSearch, setModelSearch] = useState("");
+  const { user: clerkUser } = useUser();
   const [isHttps, setIsHttps] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
@@ -272,6 +283,33 @@ const [globalContext, setGlobalContext] = useState("");
     setSpeakingId(null);
   }, []);
 
+  // Sync universal JEXXXUS TTS voice from Clerk unsafeMetadata + localStorage
+  useEffect(() => {
+    const clerkMeta = (clerkUser as { unsafeMetadata?: Record<string, unknown> } | null | undefined)?.unsafeMetadata;
+    const fromClerk = typeof clerkMeta?.ttsVoice === "string" ? clerkMeta.ttsVoice : "";
+    const fromLocal = typeof window !== "undefined" ? localStorage.getItem("jexxxus.tts.voice") || "" : "";
+    const resolved = fromClerk || fromLocal || "en-US-AriaNeural";
+    setTtsVoice(resolved);
+  }, [clerkUser]);
+
+  const handleSelectTtsVoice = useCallback((nextVoice: string) => {
+    setTtsVoice(nextVoice);
+    try {
+      localStorage.setItem("jexxxus.tts.voice", nextVoice);
+    } catch {
+      /* ignore */
+    }
+    const u = clerkUser as {
+      unsafeMetadata?: Record<string, unknown>;
+      update?: (args: { unsafeMetadata: Record<string, unknown> }) => Promise<unknown>;
+    } | null | undefined;
+    if (u?.update) {
+      void u.update({
+        unsafeMetadata: { ...(u.unsafeMetadata ?? {}), ttsVoice: nextVoice },
+      }).catch((err) => console.warn("[TTS] Failed to sync voice to Clerk:", err));
+    }
+  }, [clerkUser]);
+
   const handleVolumeClick = useCallback((msgId: string, text: string) => {
     if (speakingId === msgId) {
       stopSpeaking();
@@ -338,7 +376,7 @@ const [globalContext, setGlobalContext] = useState("");
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text: cleanText,
-            voice: "en-US-AriaNeural",
+            voice: ttsVoice || "en-US-AriaNeural",
             speed: 1,
           }),
         });
@@ -1711,6 +1749,45 @@ const [globalContext, setGlobalContext] = useState("");
                     <p className="text-xs text-muted mt-2">
                       Selected: <span className="font-doc-body text-accent font-medium">{providersConfig[activeProvider].model}</span>
                     </p>
+                  </div>
+
+                  {/* Universal JEXXXUS TTS Voice (Hermes Desktop parity, synced via Clerk) */}
+                  <div>
+                    <label className="block text-sm font-medium mb-2 flex items-center justify-between">
+                      <span>JEXXXUS Voice (TTS)</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleVolumeClick(
+                            "tts-preview",
+                            "Welcome to JEXXXUS. Your voice preference is synced across VEIL, BLXCKCHAT, and Mini.",
+                          )
+                        }
+                        className="text-xs text-accent hover:underline flex items-center gap-1"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        {speakingId === "tts-preview" ? "Stop Preview" : "Preview Voice"}
+                      </button>
+                    </label>
+                    <select
+                      value={ttsVoice}
+                      onChange={(e) => {
+                        handleSelectTtsVoice(e.target.value);
+                        showEmpireToast({
+                          title: "Voice synced",
+                          message: "Your JEXXXUS TTS voice is now synced across BLXCKCHAT, Mini, and VEIL.",
+                          variant: "success",
+                          durationMs: 3000,
+                        });
+                      }}
+                      className="font-doc-body w-full px-4 py-3 bg-background border border-border rounded-xl focus:outline-none focus:border-accent text-sm text-foreground"
+                    >
+                      {HERMES_TTS_VOICES.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   {/* API Key Input */}

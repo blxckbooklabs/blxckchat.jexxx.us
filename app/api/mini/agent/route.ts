@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerUserIdFromRequest } from '@/lib/serverAuth';
 import { loadUserByokSettings, resolveActiveByok } from '@/lib/byok-server';
+import { resolveNativeBlxckchatCredentials } from '@/lib/devotee-entitlement';
 import { miniCorsHeaders, miniOptionsResponse } from '@/lib/mini-cors';
 import { runWithAccountSessionResolver } from '@/lib/kingdom-agent/request-session';
 import {
@@ -62,11 +63,27 @@ export async function POST(req: Request) {
 
   const settings = await loadUserByokSettings(userId);
   const byok = resolveActiveByok(settings);
-  if (!byok) {
+  const nativeCreds = !byok ? await resolveNativeBlxckchatCredentials(userId) : null;
+  const effectiveCreds = byok
+    ? {
+        activeProvider: byok.activeProvider,
+        apiKey: byok.apiKey,
+        model: byok.model,
+      }
+    : nativeCreds
+      ? {
+          activeProvider: nativeCreds.provider,
+          apiKey: nativeCreds.apiKey,
+          model: nativeCreds.model,
+        }
+      : null;
+
+  if (!effectiveCreds) {
     return NextResponse.json(
       {
         error: 'BYOK_NOT_CONFIGURED',
-        message: 'Set up your API key at blxckchat.jexxx.us/chat (⚙️ settings), then try again.',
+        message:
+          'Upgrade to Devotee ($27/mo) for platform-native BLXCKCHAT AI, or set up your API key at blxckchat.jexxx.us/chat (⚙️ settings).',
       },
       { status: 403, headers: cors },
     );
@@ -93,9 +110,9 @@ export async function POST(req: Request) {
   try {
     const agentBase = {
       messages: incomingMessages,
-      provider: byok.activeProvider as AgentProvider,
-      apiKey: byok.apiKey,
-      model: byok.model,
+      provider: effectiveCreds.activeProvider as AgentProvider,
+      apiKey: effectiveCreds.apiKey,
+      model: effectiveCreds.model,
       mode: body.mode ?? 'venus',
       projectInstructions: trimProjectInstructionsForApi(body.systemPrompt?.trim() ?? ''),
       surface: 'mini' as const,

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerUserIdFromRequest } from '@/lib/serverAuth';
 import { loadUserByokSettings, resolveActiveByok } from '@/lib/byok-server';
+import { resolveNativeBlxckchatCredentials } from '@/lib/devotee-entitlement';
 import { miniCorsHeaders, miniOptionsResponse } from '@/lib/mini-cors';
 
 export const runtime = 'nodejs';
@@ -22,14 +23,20 @@ export async function GET(req: Request) {
 
   const settings = await loadUserByokSettings(userId);
   const resolved = resolveActiveByok(settings);
+  const nativeCreds = !resolved ? await resolveNativeBlxckchatCredentials(userId) : null;
 
   return NextResponse.json(
     {
       authenticated: true,
       userId,
-      byokConfigured: !!resolved,
-      activeProvider: resolved?.activeProvider ?? settings?.activeProvider ?? null,
-      model: resolved?.model ?? null,
+      byokConfigured: !!resolved || !!nativeCreds,
+      nativeMode: !resolved && !!nativeCreds,
+      activeProvider:
+        resolved?.activeProvider ??
+        nativeCreds?.provider ??
+        settings?.activeProvider ??
+        null,
+      model: resolved?.model ?? nativeCreds?.model ?? null,
     },
     {
       headers: {

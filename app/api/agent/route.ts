@@ -7,6 +7,7 @@ export const maxDuration = 120;
 
 import type { IncomingChatMessage } from "@/lib/chat-message-normalizer";
 import { KINGDOM_PROVIDERS, type AgentProvider } from "@/lib/kingdom-agent/providers";
+import { resolveNativeBlxckchatCredentials } from "@/lib/devotee-entitlement";
 import {
   runKingdomAgent,
   runKingdomAgentStreamResponse,
@@ -76,23 +77,36 @@ export async function POST(req: Request) {
       );
     }
 
-    const apiKey = req.headers.get(providerConfig.keyHeader);
+    let resolvedProvider: AgentProvider = providerKey;
+    let resolvedModel = model || providerConfig.defaultModel;
+    let apiKey = req.headers.get(providerConfig.keyHeader);
+
     if (!apiKey && providerKey !== "bonsai" && providerKey !== "ollama") {
-      return new Response(
-        JSON.stringify({
-          error: "API Key Required",
-          message: `Provide ${providerConfig.name} key in ${providerConfig.keyHeader}`,
-        }),
-        { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      const nativeCreds = await resolveNativeBlxckchatCredentials(
+        sessionResult.session.creds.userId,
       );
+      if (nativeCreds) {
+        resolvedProvider = nativeCreds.provider;
+        resolvedModel = nativeCreds.model;
+        apiKey = nativeCreds.apiKey;
+      } else {
+        return new Response(
+          JSON.stringify({
+            error: "Devotee Plan or API Key Required",
+            message:
+              "Upgrade to Devotee ($27/mo) for platform-native BLXCKCHAT AI, or provide your own API key in Settings.",
+          }),
+          { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } },
+        );
+      }
     }
 
     const agentInput = {
       session: sessionResult.session,
       messages: normalizeMessagesForApiPayload(messages as IncomingChatMessage[]),
-      provider: providerKey,
+      provider: resolvedProvider,
       apiKey: apiKey ?? "",
-      model: model || providerConfig.defaultModel,
+      model: resolvedModel,
       mode,
       projectInstructions: trimProjectInstructionsForApi(projectInstructions),
       globalInstructions: trimProjectInstructionsForApi(globalInstructions),
