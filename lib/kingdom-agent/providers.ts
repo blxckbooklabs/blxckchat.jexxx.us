@@ -22,7 +22,7 @@ export const KINGDOM_PROVIDERS: Record<
     name: "GPT (OpenAI)",
     keyHeader: "x-openai-key",
     createProvider: (apiKey) => createOpenAI({ apiKey }),
-    defaultModel: "gpt-4.1",
+    defaultModel: "gpt-5.2",
   },
   anthropic: {
     name: "Claude (Anthropic)",
@@ -34,7 +34,7 @@ export const KINGDOM_PROVIDERS: Record<
     name: "Grok (xAI)",
     keyHeader: "x-grok-key",
     createProvider: (apiKey) => createXai({ apiKey }) as never,
-    defaultModel: "grok-3",
+    defaultModel: "grok-4",
   },
   gemini: {
     name: "Gemini (Google)",
@@ -51,7 +51,7 @@ export const KINGDOM_PROVIDERS: Record<
         baseURL: "https://api.moonshot.ai/v1",
         compatibility: "compatible",
       } as never),
-    defaultModel: "kimi-k2-0711",
+    defaultModel: "kimi-k2.5",
   },
   groq: {
     name: "Groq",

@@ -31,6 +31,11 @@ export async function GET(req: Request) {
       activeProvider: resolved?.activeProvider ?? settings?.activeProvider ?? null,
       model: resolved?.model ?? null,
     },
-    { headers: miniCorsHeaders(origin) },
+    {
+      headers: {
+        ...miniCorsHeaders(origin),
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+      },
+    },
   );
 }
