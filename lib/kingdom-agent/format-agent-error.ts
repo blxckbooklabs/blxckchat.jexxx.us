@@ -23,6 +23,14 @@ export function formatKingdomAgentError(
       typeof extended.responseBody === "string"
         ? extended.responseBody.slice(0, 280)
         : undefined;
+    if (
+      /generate_content_free_tier_requests|RESOURCE_EXHAUSTED|quota exceeded/i.test(
+        message,
+      ) &&
+      (provider?.toLowerCase().includes("gemini") || /gemini/i.test(model ?? ""))
+    ) {
+      return `${prefix}Your BYOK Google AI Studio API key hit its Free Tier daily request limit for this model (preview models are capped at 20 req/day on Free Tier, separate from Antigravity/Workspace credits). Switch to gemini-2.5-flash in the header model picker or link a paid billing account in Google AI Studio.`;
+    }
     if (status || body) {
       return `${prefix}${message}${status ? ` [HTTP ${status}]` : ""}${body ? ` — ${body}` : ""}`;
     }

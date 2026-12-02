@@ -114,6 +114,7 @@ async function createKingdomToolLoopAgent(input: RunKingdomAgentInput) {
     model: aiModel,
     tools: tools ?? {},
     instructions: systemPrompt,
+    maxRetries: providerName.toLowerCase().includes("gemini") ? 0 : 1,
     stopWhen: stepCountIs(isMini ? 4 : 8),
     experimental_repairToolCall: repairKingdomToolCall,
   });
@@ -147,6 +148,7 @@ export async function runKingdomAgent(
           model: prepared.aiModel,
           system: prepared.systemPrompt,
           messages: prepared.aiMessages as never,
+          maxRetries: providerName.toLowerCase().includes("gemini") ? 0 : 1,
         });
         return {
           text: result.text || "♡ Task complete.",

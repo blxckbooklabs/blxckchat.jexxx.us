@@ -246,11 +246,26 @@ const [globalContext, setGlobalContext] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
-  // Real-time TTS tracking
+  // Real-time TTS tracking (JEXXXUS Edge Neural TTS — en-US-AriaNeural, VEIL parity)
   const lastCharIndexRef = useRef(0);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsBlobUrlRef = useRef<string | null>(null);
+  const ttsSessionRef = useRef(0);
   const previewSampleRef = useRef("She drips for Johnson. Project reality calibrated. ♡");
 
   const stopSpeaking = useCallback(() => {
+    ttsSessionRef.current += 1;
+    if (ttsAudioRef.current) {
+      ttsAudioRef.current.onended = null;
+      ttsAudioRef.current.onerror = null;
+      ttsAudioRef.current.pause();
+      ttsAudioRef.current.src = "";
+      ttsAudioRef.current = null;
+    }
+    if (ttsBlobUrlRef.current) {
+      URL.revokeObjectURL(ttsBlobUrlRef.current);
+      ttsBlobUrlRef.current = null;
+    }
     if (typeof window !== "undefined" && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
@@ -262,39 +277,94 @@ const [globalContext, setGlobalContext] = useState("");
       stopSpeaking();
       return;
     }
-    
-    stopSpeaking(); // Stop any current speech
-    
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      // Prioritize Project Override -> Persona Default -> System Default
-      const activePersona = personas.find(p => p.id === invokingPersonaId);
-      const voiceSettings = activeProject?.tts_voice || activePersona?.tts_voice || { pitch: 1.0, rate: 1.0, lang: "en-US" };
 
-      const utterance = new SpeechSynthesisUtterance(text);
+    stopSpeaking();
+    const session = ++ttsSessionRef.current;
+
+    const cleanText = text
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/[*_~#>]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 4800);
+    if (!cleanText) return;
+
+    const activePersona = personas.find(p => p.id === invokingPersonaId);
+    const voiceSettings = activeProject?.tts_voice || activePersona?.tts_voice || { pitch: 1.0, rate: 1.0, lang: "en-US" };
+    const rate = Math.min(2, Math.max(0.5, Number(voiceSettings.rate) || 1));
+
+    // Pre-create & prime HTMLAudioElement synchronously inside the click gesture
+    let audio: HTMLAudioElement | null = null;
+    if (typeof window !== "undefined") {
+      try {
+        audio = new Audio();
+        audio.preload = "auto";
+        audio.load();
+        ttsAudioRef.current = audio;
+      } catch {
+        audio = null;
+      }
+    }
+
+    setSpeakingId(msgId);
+
+    const fallbackBrowserSpeech = () => {
+      if (session !== ttsSessionRef.current) return;
+      if (typeof window === "undefined" || !window.speechSynthesis) {
+        setSpeakingId(null);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.onend = () => setSpeakingId(null);
       utterance.onerror = () => setSpeakingId(null);
-      
-      utterance.pitch = voiceSettings.pitch;
-      utterance.rate = voiceSettings.rate;
+      utterance.pitch = voiceSettings.pitch || 1;
+      utterance.rate = rate;
       utterance.lang = voiceSettings.lang || "en-US";
-
-      // Find best matching voice
       const voices = window.speechSynthesis.getVoices();
-      if (voices.length > 0) {
-        const preferredVoice = voices.find(v => 
-          v.lang === voiceSettings.lang && 
-          (voiceSettings.voiceName && voiceSettings.voiceName.trim() ? v.name.includes(voiceSettings.voiceName.split(" ")[0]) : false)
-        ) || voices.find(v => v.lang === voiceSettings.lang) || voices[0];
-        
-        if (preferredVoice) utterance.voice = preferredVoice;
-      }
-
-      // Internal Logging / Analytics Watermark
-      console.log(`[MANIFEST_TTS] Speaking as: ${activePersona?.name || 'A New Creation'} | Pitch: ${voiceSettings.pitch} | Rate: ${voiceSettings.rate}`);
-      
+      const preferred =
+        voices.find((v) => v.lang.startsWith("en") && /aria|samantha|ava|female/i.test(v.name)) ||
+        voices.find((v) => v.lang.startsWith("en")) ||
+        voices[0];
+      if (preferred) utterance.voice = preferred;
       window.speechSynthesis.speak(utterance);
-      setSpeakingId(msgId);
-    }
+    };
+
+    void (async () => {
+      try {
+        const res = await fetch("/api/v1/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: cleanText,
+            voice: "en-US-AriaNeural",
+            speed: 1,
+          }),
+        });
+        if (!res.ok || session !== ttsSessionRef.current) {
+          if (session === ttsSessionRef.current) fallbackBrowserSpeech();
+          return;
+        }
+        const blob = await res.blob();
+        if (session !== ttsSessionRef.current) return;
+        const url = URL.createObjectURL(blob);
+        ttsBlobUrlRef.current = url;
+        const el = audio ?? new Audio();
+        ttsAudioRef.current = el;
+        el.src = url;
+        el.playbackRate = rate;
+        el.onended = () => {
+          if (session === ttsSessionRef.current) stopSpeaking();
+        };
+        el.onerror = () => {
+          if (session === ttsSessionRef.current) fallbackBrowserSpeech();
+        };
+        await el.play();
+      } catch {
+        if (session === ttsSessionRef.current) fallbackBrowserSpeech();
+      }
+    })();
   }, [speakingId, stopSpeaking, personas, invokingPersonaId, activeProject]);
 
   const handleProjectVoicePreview = useCallback((isInternalRestart = false) => {
@@ -846,6 +916,14 @@ const [globalContext, setGlobalContext] = useState("");
     const handoffPrompt = params.get("prompt");
     if (handoffPrompt) {
       setInput(handoffPrompt);
+    }
+    const openSettingsParam = params.get("openSettings") || params.get("settings");
+    if (openSettingsParam === "1" || openSettingsParam === "true") {
+      const requestedProvider = params.get("provider");
+      if (requestedProvider && Object.keys(PROVIDERS).includes(requestedProvider)) {
+        setActiveProvider(requestedProvider as Provider);
+      }
+      setShowSettings(true);
     }
     const handleClickOutside = (event: MouseEvent) => {
       if (
