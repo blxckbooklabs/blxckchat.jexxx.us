@@ -142,9 +142,42 @@ export async function resolveNativeBlxckchatPlan(
       : Promise.resolve(""),
   ]);
 
-  const preferVenice = preferredProvider === "venice" && Boolean(veniceKey);
+  if (preferredProvider === "venice") {
+    if (veniceKey) {
+      return {
+        primary: { provider: "venice", model: veniceModel, apiKey: veniceKey },
+        fallback: xaiKey
+          ? { provider: "grok", model: grokModel, apiKey: xaiKey }
+          : null,
+      };
+    }
+    if (xaiKey) {
+      return {
+        primary: { provider: "grok", model: grokModel, apiKey: xaiKey },
+        fallback: null,
+        // preferred venice unavailable; caller can surface warning
+      } as NativeBlxckchatRoutePlan;
+    }
+  }
 
-  if (!preferVenice && xaiKey) {
+  if (preferredProvider === "grok") {
+    if (xaiKey) {
+      return {
+        primary: { provider: "grok", model: grokModel, apiKey: xaiKey },
+        fallback: veniceKey
+          ? { provider: "venice", model: veniceModel, apiKey: veniceKey }
+          : null,
+      };
+    }
+    if (veniceKey) {
+      return {
+        primary: { provider: "venice", model: veniceModel, apiKey: veniceKey },
+        fallback: null,
+      } as NativeBlxckchatRoutePlan;
+    }
+  }
+
+  if (xaiKey) {
     return {
       primary: { provider: "grok", model: grokModel, apiKey: xaiKey },
       fallback: veniceKey
@@ -155,9 +188,7 @@ export async function resolveNativeBlxckchatPlan(
 
   return {
     primary: { provider: "venice", model: veniceModel, apiKey: veniceKey },
-    fallback: xaiKey
-      ? { provider: "grok", model: grokModel, apiKey: xaiKey }
-      : null,
+    fallback: null,
   };
 }
 

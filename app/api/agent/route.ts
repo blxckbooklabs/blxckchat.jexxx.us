@@ -141,23 +141,32 @@ export async function POST(req: Request) {
 
     const agentInput = buildInput(resolvedProvider, apiKey ?? "", resolvedModel);
 
+    const primaryErrMsg = (err: unknown) =>
+      err instanceof Error ? err.message : String(err);
+
     if (stream) {
       try {
         return await runKingdomAgentStreamResponse(agentInput, corsHeaders);
       } catch (primaryErr) {
         if (nativeFallback) {
           console.warn(
-            "[BLXCKCHAT] Primary native provider failed, falling back to Venice AI:",
+            `[BLXCKCHAT] Primary ${resolvedProvider} failed, falling back to ${nativeFallback.provider}:`,
             primaryErr,
           );
-          return await runKingdomAgentStreamResponse(
-            buildInput(
-              nativeFallback.provider,
-              nativeFallback.apiKey,
-              nativeFallback.model,
-            ),
-            corsHeaders,
-          );
+          try {
+            return await runKingdomAgentStreamResponse(
+              buildInput(
+                nativeFallback.provider,
+                nativeFallback.apiKey,
+                nativeFallback.model,
+              ),
+              corsHeaders,
+            );
+          } catch (fallbackErr) {
+            throw new Error(
+              `${primaryErrMsg(primaryErr)} | Fallback ${nativeFallback.provider} also failed: ${primaryErrMsg(fallbackErr)}`,
+            );
+          }
         }
         throw primaryErr;
       }
@@ -169,16 +178,22 @@ export async function POST(req: Request) {
     } catch (primaryErr) {
       if (nativeFallback) {
         console.warn(
-          "[BLXCKCHAT] Primary native provider failed, falling back to Venice AI:",
+          `[BLXCKCHAT] Primary ${resolvedProvider} failed, falling back to ${nativeFallback.provider}:`,
           primaryErr,
         );
-        result = await runKingdomAgent(
-          buildInput(
-            nativeFallback.provider,
-            nativeFallback.apiKey,
-            nativeFallback.model,
-          ),
-        );
+        try {
+          result = await runKingdomAgent(
+            buildInput(
+              nativeFallback.provider,
+              nativeFallback.apiKey,
+              nativeFallback.model,
+            ),
+          );
+        } catch (fallbackErr) {
+          throw new Error(
+            `${primaryErrMsg(primaryErr)} | Fallback ${nativeFallback.provider} also failed: ${primaryErrMsg(fallbackErr)}`,
+          );
+        }
       } else {
         throw primaryErr;
       }
