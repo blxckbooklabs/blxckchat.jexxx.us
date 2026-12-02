@@ -1,1 +1,1 @@
-{"version":3,"file":"super-admin.d.ts","sourceRoot":"","sources":["../../src/lib/super-admin.ts"],"names":[],"mappings":"AAgBA,wFAAwF;AACxF,wBAAgB,qBAAqB,CAAC,MAAM,EAAE,MAAM,GAAG,OAAO,CAM7D"}
+{"version":3,"file":"super-admin.d.ts","sourceRoot":"","sources":["../../src/lib/super-admin.ts"],"names":[],"mappings":"AAAA;;;GAGG;AACH,eAAO,MAAM,mBAAmB,qCAAqC,CAAC;AAatE,wFAAwF;AACxF,wBAAgB,qBAAqB,CAAC,MAAM,EAAE,MAAM,GAAG,OAAO,CAO7D"}

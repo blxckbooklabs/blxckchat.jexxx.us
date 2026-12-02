@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getServerUserIdFromRequest } from '@/lib/serverAuth';
 import { loadUserByokSettings, resolveActiveByok } from '@/lib/byok-server';
-import { resolveNativeBlxckchatPlan } from '@/lib/devotee-entitlement';
+import {
+  hasNativeServerKeys,
+  resolveNativeBlxckchatPlan,
+  resolveUserPlan,
+} from '@/lib/devotee-entitlement';
 import { miniCorsHeaders, miniOptionsResponse } from '@/lib/mini-cors';
 import { runWithAccountSessionResolver } from '@/lib/kingdom-agent/request-session';
 import {
@@ -79,6 +83,17 @@ export async function POST(req: Request) {
       : null;
 
   if (!effectiveCreds) {
+    const plan = await resolveUserPlan(userId);
+    if (plan === 'devotee' && !hasNativeServerKeys()) {
+      return NextResponse.json(
+        {
+          error: 'NATIVE_KEYS_MISSING',
+          message:
+            'Platform-native AI keys are not configured on this deployment. Set XAI_API (or XAI_API_KEY) and/or VENICE_AI_API (or VENICE_API_KEY) on the blxckchat.jexxx.us Vercel project.',
+        },
+        { status: 503, headers: cors },
+      );
+    }
     return NextResponse.json(
       {
         error: 'BYOK_NOT_CONFIGURED',

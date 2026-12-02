@@ -1,6 +1,9 @@
 import { clerkClient } from "@clerk/nextjs/server";
 import { resolveLatestNativeModel } from "@/lib/native-model-resolver";
-import { isSuperAdminClerkUser } from "@/lib/super-admin";
+import {
+  isSuperAdminClerkUser,
+  XDMIN_CLERK_USER_ID,
+} from "@/lib/super-admin";
 
 export type JexxxusPlan = "free" | "devotee";
 
@@ -28,12 +31,16 @@ export interface NativeBlxckchatRoutePlan {
   fallback: NativeCredentialEntry | null;
 }
 
-function getXaiServerKey(): string {
+export function getXaiServerKey(): string {
   return (process.env.XAI_API || process.env.XAI_API_KEY || "").trim();
 }
 
-function getVeniceServerKey(): string {
+export function getVeniceServerKey(): string {
   return (process.env.VENICE_AI_API || process.env.VENICE_API_KEY || "").trim();
+}
+
+export function hasNativeServerKeys(): boolean {
+  return Boolean(getXaiServerKey() || getVeniceServerKey());
 }
 
 /** Early access: landing copy says every tier is free until billing launches. */
@@ -48,7 +55,11 @@ function isEarlyAccessOpen(): boolean {
  * Super-admins and early-access signed-in users also resolve as devotee.
  */
 export async function resolveUserPlan(userId: string): Promise<JexxxusPlan> {
-  if (isSuperAdminClerkUser(userId) || isEarlyAccessOpen()) {
+  if (
+    userId === XDMIN_CLERK_USER_ID ||
+    isSuperAdminClerkUser(userId) ||
+    isEarlyAccessOpen()
+  ) {
     return "devotee";
   }
   try {
