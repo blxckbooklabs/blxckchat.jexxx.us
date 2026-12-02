@@ -31,16 +31,50 @@ export interface NativeBlxckchatRoutePlan {
   fallback: NativeCredentialEntry | null;
 }
 
-export function getXaiServerKey(): string {
-  return (process.env.XAI_API || process.env.XAI_API_KEY || "").trim();
+function firstEnv(...names: string[]): string {
+  for (const name of names) {
+    const value = (process.env[name] ?? "").trim();
+    if (value) return value;
+  }
+  return "";
 }
 
+/** Server-only xAI key. Accepts shared-org and project secret names. */
+export function getXaiServerKey(): string {
+  return firstEnv(
+    "XAI_API",
+    "XAI_API_KEY",
+    "X_AI_API_KEY",
+    "GROK_API_KEY",
+    "xai_api",
+    "xai_api_key",
+  );
+}
+
+/** Server-only Venice key. Accepts shared-org and project secret names. */
 export function getVeniceServerKey(): string {
-  return (process.env.VENICE_AI_API || process.env.VENICE_API_KEY || "").trim();
+  return firstEnv(
+    "VENICE_AI_API",
+    "VENICE_API_KEY",
+    "VENICE_API",
+    "venice_ai_api",
+    "venice_api_key",
+  );
 }
 
 export function hasNativeServerKeys(): boolean {
   return Boolean(getXaiServerKey() || getVeniceServerKey());
+}
+
+/** Safe diagnostics — never returns secret values. */
+export function nativeKeyPresence(): {
+  xai: boolean;
+  venice: boolean;
+  any: boolean;
+} {
+  const xai = Boolean(getXaiServerKey());
+  const venice = Boolean(getVeniceServerKey());
+  return { xai, venice, any: xai || venice };
 }
 
 /** Early access: landing copy says every tier is free until billing launches. */
