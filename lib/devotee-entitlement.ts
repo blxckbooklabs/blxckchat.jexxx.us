@@ -1,5 +1,6 @@
 import { clerkClient } from "@clerk/nextjs/server";
 import { resolveLatestNativeModel } from "@/lib/native-model-resolver";
+import { isSuperAdminClerkUser } from "@/lib/super-admin";
 
 export type JexxxusPlan = "free" | "devotee";
 
@@ -35,11 +36,21 @@ function getVeniceServerKey(): string {
   return (process.env.VENICE_AI_API || process.env.VENICE_API_KEY || "").trim();
 }
 
+/** Early access: landing copy says every tier is free until billing launches. */
+function isEarlyAccessOpen(): boolean {
+  const raw = (process.env.JEXXXUS_EARLY_ACCESS ?? "true").trim().toLowerCase();
+  return raw !== "false" && raw !== "0" && raw !== "off";
+}
+
 /**
  * Resolves whether a Clerk user has an active Devotee all-inclusive plan
  * (including grandfathered legacy Mistress / Concu-bae-bae / Mid-Wife tiers).
+ * Super-admins and early-access signed-in users also resolve as devotee.
  */
 export async function resolveUserPlan(userId: string): Promise<JexxxusPlan> {
+  if (isSuperAdminClerkUser(userId) || isEarlyAccessOpen()) {
+    return "devotee";
+  }
   try {
     const client = await clerkClient();
     const user = await client.users.getUser(userId);

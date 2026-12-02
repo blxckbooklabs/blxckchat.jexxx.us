@@ -1032,8 +1032,8 @@ const [globalContext, setGlobalContext] = useState("");
       return;
     }
 
-    // Check if API key is configured
-    if (!providersConfig[activeProvider].apiKey) {
+    // Signed-in users use platform-native AI; server resolves the key.
+    if (!isSignedIn && !providersConfig[activeProvider].apiKey) {
       setMessages((prev) => [
         ...prev,
         {
@@ -1148,7 +1148,7 @@ const [globalContext, setGlobalContext] = useState("");
 
       const apiEndpoint = isSignedIn ? "/api/agent" : "/api/chat";
 
-      console.log('🌙 Sending BYOK request:', {
+      console.log('🌙 Sending chat request:', {
         endpoint: apiEndpoint,
         provider: activeProvider,
         model: providersConfig[activeProvider].model,
