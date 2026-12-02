@@ -4,6 +4,7 @@
 @theme {
   /* Common variables */
   --font-sans: "Inter", system-ui, sans-serif;
+  --font-ibm-plex-sans: "IBM Plex Sans", "Inter", system-ui, sans-serif;
   --font-mono: "VT323", monospace;
   --font-display: "Syncopate", sans-serif;
   --font-script: "Pinyon Script", cursive;

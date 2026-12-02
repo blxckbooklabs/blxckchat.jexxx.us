@@ -1,6 +1,5 @@
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans, Inter, Syncopate, VT323 } from "next/font/google";
 import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
 import { DomainRouting } from "@/components/DomainRouting";
@@ -16,32 +15,8 @@ import { EmpireToastHost } from "@/components/EmpireToastHost";
 
 export const dynamic = "force-dynamic";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-ibm-plex-sans",
-  display: "swap",
-});
-
-const syncopate = Syncopate({
-  subsets: ["latin"],
-  weight: ["700"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const vt323 = VT323({
-  subsets: ["latin"],
-  weight: ["400"],
-  variable: "--font-mono",
-  display: "swap",
-});
+// Fonts load via CSS link (not next/font/google) — Vercel build cannot reliably
+// fetch Google font metadata during next/font loader on Next 16.
 
 // Enhanced SEO Metadata
 export const metadata: Metadata = {
@@ -113,11 +88,17 @@ gtag('config', '${process.env.NEXT_PUBLIC_GTAG_ID}');`,
           <JsonLd data={generateOrganizationSchema()} />
           <JsonLd data={generateFAQSchema()} />
           
-          {/* Include Pinyon Script via standard link to avoid next/font complications with cursive */}
           <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-          <link href="https://fonts.googleapis.com/css2?family=Pinyon+Script&display=swap" rel="stylesheet" />
-          
+          <link
+            rel="preconnect"
+            href="https://fonts.gstatic.com"
+            crossOrigin="anonymous"
+          />
+          <link
+            href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Pinyon+Script&family=Syncopate:wght@700&family=VT323&display=swap"
+            rel="stylesheet"
+          />
+
           {process.env.NEXT_PUBLIC_CLARITY_ID && (
             <script
               dangerouslySetInnerHTML={{
@@ -130,9 +111,7 @@ gtag('config', '${process.env.NEXT_PUBLIC_GTAG_ID}');`,
             />
           )}
         </head>
-        <body
-          className={`${inter.variable} ${ibmPlexSans.variable} ${syncopate.variable} ${vt323.variable} font-sans antialiased min-h-screen bg-background text-foreground`}
-        >
+        <body className="font-sans antialiased min-h-screen bg-background text-foreground">
           <KingdomThemeSync />
 
           <div className="relative min-h-screen bg-background isolate flex flex-col">
