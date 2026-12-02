@@ -7,7 +7,7 @@ import { createXai } from "@ai-sdk/xai";
 import { HF_INFERENCE_ROUTER_BASE } from "@/lib/provider-models";
 import type { ByokProviderId } from "@/lib/byok-settings-types";
 
-export type AgentProvider = ByokProviderId;
+export type AgentProvider = ByokProviderId | "venice";
 
 export const KINGDOM_PROVIDERS: Record<
   AgentProvider,
@@ -34,7 +34,18 @@ export const KINGDOM_PROVIDERS: Record<
     name: "Grok (xAI)",
     keyHeader: "x-grok-key",
     createProvider: (apiKey) => createXai({ apiKey }) as never,
-    defaultModel: "grok-4",
+    defaultModel: "grok-4-fast",
+  },
+  venice: {
+    name: "Venice AI",
+    keyHeader: "x-venice-key",
+    createProvider: (apiKey) =>
+      createOpenAI({
+        apiKey,
+        baseURL: "https://api.venice.ai/api/v1",
+        compatibility: "compatible",
+      } as never),
+    defaultModel: "zai-org-glm-5-2",
   },
   gemini: {
     name: "Gemini (Google)",

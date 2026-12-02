@@ -8,7 +8,7 @@ import { executeToolViaApi, getJexxxusApiBaseUrl, syncBlxckbookExportViaApi, } f
 function shouldProxyWriteViaApi(session) {
     return Boolean(getJexxxusApiBaseUrl()) && (!session.blxckbook || session.mode === "api");
 }
-import { addContact, updateContact, deleteContact, addJournalEntry, updateJournalEntry, deleteJournalEntry, addContactEvent, updateContactEvent, deleteContactEvent, sendDateInvite, respondToDateInvite, addTimelineEvent, managePlaylist, syncBlxckbookExport, } from "../../account-data/mutations.js";
+import { addContact, updateContact, updateContactContext, deleteContact, addJournalEntry, updateJournalEntry, deleteJournalEntry, addContactEvent, updateContactEvent, deleteContactEvent, sendDateInvite, respondToDateInvite, addTimelineEvent, managePlaylist, syncBlxckbookExport, } from "../../account-data/mutations.js";
 import { exportVaultToDisk } from "../../account-data/export-to-disk.js";
 import { CONTACT_UPDATABLE_FIELD_LIST, CONTACT_UPDATE_PROPERTIES, } from "./contact-update-schema.js";
 function resolveContactUpdates(args) {
@@ -152,6 +152,62 @@ export const updateContactTool = {
             return executeToolViaApi(resolved.session, "update_contact", { target, contactName, updates }, true);
         }
         const result = await updateContact(resolved.session, target, contactName, updates);
+        return result.message;
+    },
+};
+export const updateContactContextTool = {
+    name: "update_contact_context",
+    description: "Agentically update a contact's per-contact Markdown Context Vault in BLXCKBOOK (works for " +
+        "both on-platform Clerk connections and off-platform contacts; auto-syncs to NXT and powers " +
+        "off-platform simulated chats). Default mode is 'append', which adds a dated Markdown section " +
+        "without overwriting existing notes. Call this proactively whenever the user shares new facts, " +
+        "preferences, vibe, memories, or boundaries about a contact. Never stash raw phone/email here " +
+        "(use update_contact for phone/email). Requires /auth login.",
+    parameters: {
+        type: "object",
+        properties: {
+            contactName: {
+                type: "string",
+                description: "Contact name to fuzzy-match in BLXCKBOOK",
+            },
+            markdown: {
+                type: "string",
+                description: "Markdown bullets or notes to save into the contact's Context Vault",
+            },
+            mode: {
+                type: "string",
+                enum: ["append", "replace"],
+                description: "Whether to append a dated section (default: 'append') or replace the entire Markdown vault",
+            },
+            sectionHeading: {
+                type: "string",
+                description: "Optional Markdown section heading when appending (e.g. 'Preferences', 'Date Debrief', 'Boundaries')",
+            },
+        },
+        required: ["contactName", "markdown"],
+    },
+    requiresConfirmation: false,
+    async execute(args) {
+        const contactName = String(args.contactName ?? "").trim();
+        const markdown = String(args.markdown ?? "").trim();
+        const mode = args.mode === "replace" ? "replace" : "append";
+        const sectionHeading = typeof args.sectionHeading === "string" && args.sectionHeading.trim()
+            ? args.sectionHeading.trim()
+            : undefined;
+        if (!contactName)
+            return "Error: contactName is required.";
+        if (!markdown)
+            return "Error: markdown content is required.";
+        const resolved = await resolveAuthenticatedAccountSession();
+        if (!resolved.ok)
+            return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "update_contact_context", { contactName, markdown, mode, sectionHeading }, true);
+        }
+        const contextOpts = { mode };
+        if (sectionHeading)
+            contextOpts.sectionHeading = sectionHeading;
+        const result = await updateContactContext(resolved.session, contactName, markdown, contextOpts);
         return result.message;
     },
 };

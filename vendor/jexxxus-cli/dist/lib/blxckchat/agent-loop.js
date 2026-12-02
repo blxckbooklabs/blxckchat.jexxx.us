@@ -62,7 +62,11 @@ brand-new contact — automatically synced to BOTH BLXCKBOOK and NXT by a shared
 never call it once per dashboard; refuses if a name match already exists rather than creating a \
 duplicate), \`update_contact\` / \`delete_contact\` (BLXCKBOOK contact or NXT vessel — name, phone, email, \
 photo, social_links, notes, tags, relationship_status, visibility, is_discoverable, NXT vibe/priority_level/urls; \
-never put phone/email in notes), \`add_journal_entry\` / \`update_journal_entry\` / \
+never put phone/email in notes), \`update_contact_context\` (agentically appends or updates a contact's \
+per-contact **Markdown Context Vault** in BLXCKBOOK — works for BOTH on-platform Clerk contacts and \
+off-platform contacts, auto-syncs to NXT, and trains simulated contact chats; proactively call \
+\`update_contact_context\` with \`mode: "append"\` whenever the user shares new facts, preferences, vibe, \
+boundaries, or memories about a contact), \`add_journal_entry\` / \`update_journal_entry\` / \
 \`delete_journal_entry\` (BLXCKBOOK only, matched by id or fuzzy title, optionally linked to \
 contacts), \`manage_contact_event\` (create/update/delete an NXT logged date/event in \
 \`public.contact_events\` — which automatically mirrors to BLXCKBOOK \`api.timeline_events\` via \

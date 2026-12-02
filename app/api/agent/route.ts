@@ -7,7 +7,10 @@ export const maxDuration = 120;
 
 import type { IncomingChatMessage } from "@/lib/chat-message-normalizer";
 import { KINGDOM_PROVIDERS, type AgentProvider } from "@/lib/kingdom-agent/providers";
-import { resolveNativeBlxckchatCredentials } from "@/lib/devotee-entitlement";
+import {
+  resolveNativeBlxckchatPlan,
+  type NativeCredentialEntry,
+} from "@/lib/devotee-entitlement";
 import {
   runKingdomAgent,
   runKingdomAgentStreamResponse,
@@ -80,15 +83,17 @@ export async function POST(req: Request) {
     let resolvedProvider: AgentProvider = providerKey;
     let resolvedModel = model || providerConfig.defaultModel;
     let apiKey = req.headers.get(providerConfig.keyHeader);
+    let nativeFallback: NativeCredentialEntry | null = null;
 
     if (!apiKey && providerKey !== "bonsai" && providerKey !== "ollama") {
-      const nativeCreds = await resolveNativeBlxckchatCredentials(
+      const nativePlan = await resolveNativeBlxckchatPlan(
         sessionResult.session.creds.userId,
       );
-      if (nativeCreds) {
-        resolvedProvider = nativeCreds.provider;
-        resolvedModel = nativeCreds.model;
-        apiKey = nativeCreds.apiKey;
+      if (nativePlan) {
+        resolvedProvider = nativePlan.primary.provider;
+        resolvedModel = nativePlan.primary.model;
+        apiKey = nativePlan.primary.apiKey;
+        nativeFallback = nativePlan.fallback;
       } else {
         return new Response(
           JSON.stringify({
@@ -101,22 +106,61 @@ export async function POST(req: Request) {
       }
     }
 
-    const agentInput = {
+    const buildInput = (p: AgentProvider, key: string, m: string) => ({
       session: sessionResult.session,
       messages: normalizeMessagesForApiPayload(messages as IncomingChatMessage[]),
-      provider: resolvedProvider,
-      apiKey: apiKey ?? "",
-      model: resolvedModel,
+      provider: p,
+      apiKey: key,
+      model: m,
       mode,
       projectInstructions: trimProjectInstructionsForApi(projectInstructions),
       globalInstructions: trimProjectInstructionsForApi(globalInstructions),
-    };
+    });
+
+    const agentInput = buildInput(resolvedProvider, apiKey ?? "", resolvedModel);
 
     if (stream) {
-      return await runKingdomAgentStreamResponse(agentInput, corsHeaders);
+      try {
+        return await runKingdomAgentStreamResponse(agentInput, corsHeaders);
+      } catch (primaryErr) {
+        if (nativeFallback) {
+          console.warn(
+            "[BLXCKCHAT] Primary native provider failed, falling back to Venice AI:",
+            primaryErr,
+          );
+          return await runKingdomAgentStreamResponse(
+            buildInput(
+              nativeFallback.provider,
+              nativeFallback.apiKey,
+              nativeFallback.model,
+            ),
+            corsHeaders,
+          );
+        }
+        throw primaryErr;
+      }
     }
 
-    const result = await runKingdomAgent(agentInput);
+    let result;
+    try {
+      result = await runKingdomAgent(agentInput);
+    } catch (primaryErr) {
+      if (nativeFallback) {
+        console.warn(
+          "[BLXCKCHAT] Primary native provider failed, falling back to Venice AI:",
+          primaryErr,
+        );
+        result = await runKingdomAgent(
+          buildInput(
+            nativeFallback.provider,
+            nativeFallback.apiKey,
+            nativeFallback.model,
+          ),
+        );
+      } else {
+        throw primaryErr;
+      }
+    }
 
     return new Response(
       JSON.stringify({

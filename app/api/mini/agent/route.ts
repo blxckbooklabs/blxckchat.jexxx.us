@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerUserIdFromRequest } from '@/lib/serverAuth';
 import { loadUserByokSettings, resolveActiveByok } from '@/lib/byok-server';
-import { resolveNativeBlxckchatCredentials } from '@/lib/devotee-entitlement';
+import { resolveNativeBlxckchatPlan } from '@/lib/devotee-entitlement';
 import { miniCorsHeaders, miniOptionsResponse } from '@/lib/mini-cors';
 import { runWithAccountSessionResolver } from '@/lib/kingdom-agent/request-session';
 import {
@@ -63,18 +63,18 @@ export async function POST(req: Request) {
 
   const settings = await loadUserByokSettings(userId);
   const byok = resolveActiveByok(settings);
-  const nativeCreds = !byok ? await resolveNativeBlxckchatCredentials(userId) : null;
+  const nativePlan = !byok ? await resolveNativeBlxckchatPlan(userId) : null;
   const effectiveCreds = byok
     ? {
         activeProvider: byok.activeProvider,
         apiKey: byok.apiKey,
         model: byok.model,
       }
-    : nativeCreds
+    : nativePlan
       ? {
-          activeProvider: nativeCreds.provider,
-          apiKey: nativeCreds.apiKey,
-          model: nativeCreds.model,
+          activeProvider: nativePlan.primary.provider,
+          apiKey: nativePlan.primary.apiKey,
+          model: nativePlan.primary.model,
         }
       : null;
 
@@ -120,6 +120,35 @@ export async function POST(req: Request) {
 
     const wantStream = body.stream !== false;
 
+    const executeWithOptionalFallback = async <T>(
+      runWithCreds: (creds: {
+        provider: AgentProvider;
+        apiKey: string;
+        model?: string;
+      }) => Promise<T>,
+    ): Promise<T> => {
+      try {
+        return await runWithCreds({
+          provider: effectiveCreds.activeProvider as AgentProvider,
+          apiKey: effectiveCreds.apiKey,
+          model: effectiveCreds.model,
+        });
+      } catch (primaryErr) {
+        if (!nativePlan?.fallback || Boolean(byok)) {
+          throw primaryErr;
+        }
+        console.warn(
+          `[Mini Kingdom Agent] Primary native provider (${nativePlan.primary.provider}) failed, falling back to ${nativePlan.fallback.provider}:`,
+          primaryErr instanceof Error ? primaryErr.message : primaryErr,
+        );
+        return await runWithCreds({
+          provider: nativePlan.fallback.provider,
+          apiKey: nativePlan.fallback.apiKey,
+          model: nativePlan.fallback.model,
+        });
+      }
+    };
+
     if (wantStream) {
       return await runWithAccountSessionResolver(
         () => resolveWebAccountSessionFromRequest(req),
@@ -128,12 +157,17 @@ export async function POST(req: Request) {
           if (!sessionResult.ok) {
             throw new Error(sessionResult.message);
           }
-          return await runKingdomAgentStreamResponse(
-            {
-              ...agentBase,
-              session: sessionResult.session,
-            },
-            { ...cors, 'X-BLXCKCHAT-Agent': 'kingdom-mini' },
+          return await executeWithOptionalFallback((creds) =>
+            runKingdomAgentStreamResponse(
+              {
+                ...agentBase,
+                provider: creds.provider,
+                apiKey: creds.apiKey,
+                model: creds.model,
+                session: sessionResult.session,
+              },
+              { ...cors, 'X-BLXCKCHAT-Agent': 'kingdom-mini' },
+            ),
           );
         },
       );
@@ -147,10 +181,15 @@ export async function POST(req: Request) {
           throw new Error(sessionResult.message);
         }
 
-        return runKingdomAgent({
-          ...agentBase,
-          session: sessionResult.session,
-        });
+        return executeWithOptionalFallback((creds) =>
+          runKingdomAgent({
+            ...agentBase,
+            provider: creds.provider,
+            apiKey: creds.apiKey,
+            model: creds.model,
+            session: sessionResult.session,
+          }),
+        );
       },
     );
 

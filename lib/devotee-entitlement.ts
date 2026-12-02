@@ -1,11 +1,9 @@
 import { clerkClient } from "@clerk/nextjs/server";
+import { resolveLatestNativeModel } from "@/lib/native-model-resolver";
 
 export type JexxxusPlan = "free" | "devotee";
 
 export const DEVOTEE_PRICE_USD = 27;
-export const NATIVE_BLXCKCHAT_PROVIDER = "grok" as const;
-export const NATIVE_BLXCKCHAT_MODEL =
-  process.env.BLXCKCHAT_NATIVE_MODEL?.trim() || "grok-4";
 
 const GRANDFATHERED_PLANS = new Set([
   "devotee",
@@ -17,6 +15,25 @@ const GRANDFATHERED_PLANS = new Set([
   "pro",
   "premium",
 ]);
+
+export interface NativeCredentialEntry {
+  provider: "grok" | "venice";
+  model: string;
+  apiKey: string;
+}
+
+export interface NativeBlxckchatRoutePlan {
+  primary: NativeCredentialEntry;
+  fallback: NativeCredentialEntry | null;
+}
+
+function getXaiServerKey(): string {
+  return (process.env.XAI_API || process.env.XAI_API_KEY || "").trim();
+}
+
+function getVeniceServerKey(): string {
+  return (process.env.VENICE_AI_API || process.env.VENICE_API_KEY || "").trim();
+}
 
 /**
  * Resolves whether a Clerk user has an active Devotee all-inclusive plan
@@ -30,7 +47,11 @@ export async function resolveUserPlan(userId: string): Promise<JexxxusPlan> {
     const raw = String(pub.plan ?? pub.tier ?? pub.subscriptionTier ?? "")
       .trim()
       .toLowerCase();
-    if (GRANDFATHERED_PLANS.has(raw) || pub.devotee === true || pub.isAdmin === true) {
+    if (
+      GRANDFATHERED_PLANS.has(raw) ||
+      pub.devotee === true ||
+      pub.isAdmin === true
+    ) {
       return "devotee";
     }
   } catch (err) {
@@ -40,23 +61,49 @@ export async function resolveUserPlan(userId: string): Promise<JexxxusPlan> {
 }
 
 /**
- * Returns server-side platform-native BLXCKCHAT inference credentials (xAI Grok)
- * when XAI_API_KEY is configured and the user is entitled to Devotee.
+ * Resolves platform-native BLXCKCHAT inference credentials:
+ * - Primary: xAI Grok (`XAI_API` / `XAI_API_KEY`) — auto-pulled latest fast model
+ * - Safe Fallback: Venice AI (`VENICE_AI_API` / `VENICE_API_KEY`) — auto-pulled latest GLM/open model
+ *
+ * When `allowSimulatedOverride` is true (e.g. off-platform contact simulation),
+ * allows Devotee users (or server-configured native fallback) seamlessly.
  */
-export async function resolveNativeBlxckchatCredentials(userId: string): Promise<{
-  provider: typeof NATIVE_BLXCKCHAT_PROVIDER;
-  model: string;
-  apiKey: string;
-} | null> {
-  const serverKey = process.env.XAI_API_KEY?.trim();
-  if (!serverKey) return null;
+export async function resolveNativeBlxckchatPlan(
+  userId: string,
+): Promise<NativeBlxckchatRoutePlan | null> {
+  const xaiKey = getXaiServerKey();
+  const veniceKey = getVeniceServerKey();
+  if (!xaiKey && !veniceKey) return null;
 
   const plan = await resolveUserPlan(userId);
   if (plan !== "devotee") return null;
 
+  const [grokModel, veniceModel] = await Promise.all([
+    xaiKey ? resolveLatestNativeModel("grok", xaiKey) : Promise.resolve(""),
+    veniceKey
+      ? resolveLatestNativeModel("venice", veniceKey)
+      : Promise.resolve(""),
+  ]);
+
+  if (xaiKey) {
+    return {
+      primary: { provider: "grok", model: grokModel, apiKey: xaiKey },
+      fallback: veniceKey
+        ? { provider: "venice", model: veniceModel, apiKey: veniceKey }
+        : null,
+    };
+  }
+
   return {
-    provider: NATIVE_BLXCKCHAT_PROVIDER,
-    model: NATIVE_BLXCKCHAT_MODEL,
-    apiKey: serverKey,
+    primary: { provider: "venice", model: veniceModel, apiKey: veniceKey },
+    fallback: null,
   };
+}
+
+/** Backwards-compatible helper returning the primary native credential. */
+export async function resolveNativeBlxckchatCredentials(
+  userId: string,
+): Promise<NativeCredentialEntry | null> {
+  const routePlan = await resolveNativeBlxckchatPlan(userId);
+  return routePlan?.primary ?? null;
 }

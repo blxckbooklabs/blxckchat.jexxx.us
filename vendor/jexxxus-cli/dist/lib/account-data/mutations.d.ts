@@ -57,6 +57,22 @@ export declare function addContact(session: AuthenticatedAccountSession, name: s
  * be explicit (the read-only account_query tool can disambiguate first).
  */
 export declare function updateContact(session: AuthenticatedAccountSession, target: DashboardTarget, contactName: string, updates: Record<string, unknown>): Promise<UpdateContactResult>;
+export interface UpdateContactContextResult {
+    ok: boolean;
+    contactId?: string;
+    contactName?: string;
+    message: string;
+}
+/**
+ * Append or replace Markdown context in a contact's BLXCKBOOK Context Vault
+ * (`api.contacts.notes`, which auto-syncs to NXT `public.vessels.personal_notes`
+ * via the shared Postgres trigger). Works for both on-platform Clerk contacts
+ * and off-platform contacts.
+ */
+export declare function updateContactContext(session: AuthenticatedAccountSession, contactName: string, markdown: string, options?: {
+    mode?: "append" | "replace";
+    sectionHeading?: string;
+}): Promise<UpdateContactContextResult>;
 export interface AddJournalEntryResult {
     ok: boolean;
     message: string;
