@@ -1,4 +1,4 @@
-import { generateText, ToolLoopAgent, stepCountIs } from "ai";
+import { ToolLoopAgent, stepCountIs } from "ai";
 import {
   normalizeMessagesForAiSdk,
   type IncomingChatMessage,
@@ -82,11 +82,6 @@ async function createKingdomToolLoopAgent(input: RunKingdomAgentInput) {
   }
 
   const userPrompt = lastUserText(messages);
-  const accountRouting = await loadCliModule<{
-    isVaultReadOnlyPrompt: (p: string) => boolean;
-  }>("lib/blxckchat/account-routing.js");
-
-  const useTextOnlyVault = accountRouting.isVaultReadOnlyPrompt(userPrompt);
 
   const systemPrompt = await buildKingdomSystemPrompt({
     userPrompt,
@@ -97,18 +92,7 @@ async function createKingdomToolLoopAgent(input: RunKingdomAgentInput) {
   });
 
   const aiMessages = normalizeMessagesForAiSdk(messages, provider, selectedModel);
-  const tools = useTextOnlyVault ? undefined : await buildKingdomAiTools();
-
-  if (useTextOnlyVault) {
-    return {
-      mode: "text-only" as const,
-      aiModel,
-      aiMessages,
-      systemPrompt,
-      providerName,
-      selectedModel,
-    };
-  }
+  const tools = await buildKingdomAiTools();
 
   const agent = new ToolLoopAgent({
     model: aiModel,
@@ -143,21 +127,6 @@ export async function runKingdomAgent(
     const { providerName, selectedModel } = prepared;
 
     try {
-      if (prepared.mode === "text-only") {
-        const result = await generateText({
-          model: prepared.aiModel,
-          system: prepared.systemPrompt,
-          messages: prepared.aiMessages as never,
-          maxRetries: providerName.toLowerCase().includes("gemini") ? 0 : 1,
-        });
-        return {
-          text: result.text || "♡ Task complete.",
-          provider: providerName,
-          model: selectedModel,
-          steps: 1,
-        };
-      }
-
       const result = await prepared.agent.generate({
         messages: prepared.aiMessages as never,
       });
