@@ -44,10 +44,14 @@ export async function buildOperatorIdentityContext(session) {
         }
     }
     try {
-        const [summary, tv] = await Promise.all([
-            fetchAccountSummary(session),
-            fetchTvPlaylistSummary(session.tv, creds.userId),
-        ]);
+        const summary = await fetchAccountSummary(session);
+        const tv = session.tv
+            ? await fetchTvPlaylistSummary(session.tv, creds.userId)
+            : {
+                playlistCount: summary.tv?.playlists ?? 0,
+                savedVideoCount: summary.tv?.savedVideos ?? 0,
+                playlists: [],
+            };
         const dist = Object.entries(summary.blxckbook.relationshipStatusDistribution)
             .map(([k, v]) => `${k}: ${v}`)
             .join(", ");
@@ -83,8 +87,8 @@ export function buildOfflineOperatorIdentityContext(creds) {
         `Signed-in operator: ${formatCredentialsDisplayName(creds)}`,
         `Clerk user ID: ${creds.userId}`,
         superAdmin
-            ? "Super-admin Clerk ID recognized; load SUPABASE_ANON_KEY + SUPABASE_KEY in .env for full vault and elevation."
-            : "RLS-scoped vault access requires SUPABASE_ANON_KEY in jexxx.us-cli/.env.",
+            ? "Super-admin Clerk ID recognized; connected via JEXXXUS | API (load SUPABASE_KEY in .env only for local cross-user elevation)."
+            : "Vault access routes through https://api.jexxx.us using your Clerk session (no local Supabase keys required).",
     ].join("\n");
 }
 //# sourceMappingURL=operator-identity.js.map

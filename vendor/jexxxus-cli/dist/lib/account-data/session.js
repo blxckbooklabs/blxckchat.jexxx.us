@@ -1,8 +1,22 @@
+import { AsyncLocalStorage } from "async_hooks";
 import { ensureValidToken, loadCredentials, refreshAccessTokenViaServer, } from "../auth.js";
 import { describeMissingUserEnv, loadOperatorEnv, loadUserEnv } from "../env.js";
+import { getJexxxusApiBaseUrl } from "./jexxxus-api-client.js";
 import { isSuperAdminClerkUser } from "../super-admin.js";
 import { createUserSupabaseClient } from "../user-supabase.js";
 import { createOperatorClient } from "../supabase.js";
+/**
+ * Concurrency-safe per-request session storage (used by JEXXXUS | API so
+ * concurrent requests from different Clerk users never clobber each other).
+ */
+const accountSessionStorage = new AsyncLocalStorage();
+/**
+ * Run an async callback with a request-scoped account session resolver.
+ * Preferred over setAccountSessionResolver() in multi-tenant servers.
+ */
+export function runWithAccountSession(resolver, fn) {
+    return accountSessionStorage.run(resolver, fn);
+}
 /**
  * Optional host override (e.g. blxckchat.jexxx.us Clerk cookie session).
  * When set, resolveAuthenticatedAccountSession() delegates here instead of ~/.jexxxus creds.
@@ -15,6 +29,10 @@ export function setAccountSessionResolver(resolver) {
  * Resolve a signed-in user's RLS-scoped Supabase clients for both dashboards.
  */
 export async function resolveAuthenticatedAccountSession() {
+    const scopedResolver = accountSessionStorage.getStore();
+    if (scopedResolver) {
+        return scopedResolver();
+    }
     if (accountSessionResolverOverride) {
         return accountSessionResolverOverride();
     }
@@ -27,7 +45,8 @@ export async function resolveAuthenticatedAccountSession() {
         };
     }
     const env = loadUserEnv();
-    if (!env) {
+    const apiBase = getJexxxusApiBaseUrl();
+    if (!env && !apiBase) {
         return {
             ok: false,
             reason: "missing_user_env",
@@ -45,9 +64,10 @@ export async function resolveAuthenticatedAccountSession() {
         const operatorEnv = isSuperAdmin ? loadOperatorEnv() : null;
         const session = {
             creds,
-            blxckbook: createUserSupabaseClient(env, getAccessToken, "blxckbook"),
-            nxt: createUserSupabaseClient(env, getAccessToken, "nxt"),
-            tv: createUserSupabaseClient(env, getAccessToken, "blxckbook"),
+            blxckbook: env ? createUserSupabaseClient(env, getAccessToken, "blxckbook") : null,
+            nxt: env ? createUserSupabaseClient(env, getAccessToken, "nxt") : null,
+            tv: env ? createUserSupabaseClient(env, getAccessToken, "blxckbook") : null,
+            mode: env ? "direct" : "api",
             isSuperAdmin,
             resolveAccessToken: getAccessToken,
         };
@@ -75,7 +95,12 @@ export async function createAuthenticatedAccountSession() {
     return result.ok ? result.session : null;
 }
 export function clientForTarget(session, target) {
-    return target === "nxt" ? session.nxt : session.blxckbook;
+    const client = target === "nxt" ? session.nxt : session.blxckbook;
+    if (!client) {
+        throw new Error("Direct Supabase client is not configured in this zero-key session. " +
+            "Ensure https://api.jexxx.us is reachable (or set SUPABASE_URL + SUPABASE_ANON_KEY for operator direct mode).");
+    }
+    return client;
 }
 /**
  * Resolve the Supabase client for vault reads. Defaults to RLS-scoped user
@@ -110,6 +135,10 @@ export function resolveTvClient(session, asUserId) {
             effectiveUserId,
             elevated: true,
         };
+    }
+    if (!session.tv) {
+        throw new Error("Direct Supabase TV client is not configured in this zero-key session. " +
+            "Ensure https://api.jexxx.us is reachable (or set SUPABASE_URL + SUPABASE_ANON_KEY for operator direct mode).");
     }
     return { client: session.tv, effectiveUserId, elevated: false };
 }

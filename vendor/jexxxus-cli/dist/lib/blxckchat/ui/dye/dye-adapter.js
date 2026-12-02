@@ -165,7 +165,7 @@ export function createDyeTui(options) {
         initialInputValue: options.initialInputValue ?? "",
         overlayRef,
     });
-    const instance = render(app);
+    const instance = render(app, { exitOnCtrlC: false });
     let readyResolve;
     const readyPromise = new Promise((resolve) => {
         readyResolve = resolve;
@@ -183,6 +183,8 @@ export function createDyeTui(options) {
         callbacks,
         waitUntilExit: () => instance.waitUntilExit(),
         ready: () => readyPromise,
+        clear: () => instance.clear(),
+        unmount: () => instance.unmount(),
     };
     Object.defineProperty(handles, "overlay", {
         get() {

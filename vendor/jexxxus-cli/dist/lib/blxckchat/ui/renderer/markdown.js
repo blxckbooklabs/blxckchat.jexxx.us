@@ -192,29 +192,16 @@ export function markdownToBlessed(markdown) {
         .map((line) => (line.length > 0 ? `  ${line}` : line))
         .join("\n");
 }
-/** Render a user message — Pi-style compact pill (plain text). */
+/** Render a user message — OpenCode-style clean left-accent bar (plain text). */
 export function renderUserMessageBoxPlain(text) {
-    const inner = text.replace(/\n/g, "\n│ ");
-    const width = Math.min(68, Math.max(inner.length + 14, 28));
-    const border = "─".repeat(width - 2);
-    return [
-        `╭─ you ${"─".repeat(Math.max(0, width - 8))}╮`,
-        `│ ${inner}`,
-        `╰${border}╯`,
-        "",
-    ].join("\n");
+    const lines = text.split("\n").map((line) => ` ┃ ${line}`);
+    return [" ┃ you", ...lines, ""].join("\n");
 }
-/** Render a user message — pink retro TV pill. */
+/** Render a user message — OpenCode-style clean pink left-accent bar. */
 export function renderUserMessageBox(text) {
-    const inner = escapeBlessed(text.replace(/\n/g, "\n{#ec4899-fg}│{/} "));
-    const width = Math.min(68, Math.max(text.length + 14, 28));
-    const topRule = "─".repeat(Math.max(0, width - 8));
-    const bottom = "─".repeat(width - 2);
-    return [
-        `{#ec4899-fg}╭─ {bold}you{/bold} ${topRule}╮{/}`,
-        `{#ec4899-fg}│{/} ${inner}`,
-        `{#ec4899-fg}╰${bottom}╯{/}`,
-        "",
-    ].join("\n");
+    const lines = text
+        .split("\n")
+        .map((line) => ` {#ec4899-fg}┃{/} ${escapeBlessed(line)}`);
+    return [` {#ec4899-fg}┃ {bold}you{/bold}{/}`, ...lines, ""].join("\n");
 }
 //# sourceMappingURL=markdown.js.map

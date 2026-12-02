@@ -59,6 +59,8 @@ export interface DyeTuiHandles {
     callbacks: DyeActionCallbacks;
     waitUntilExit: () => Promise<void>;
     ready: () => Promise<void>;
+    clear: () => void;
+    unmount: () => void;
 }
 export interface DyeAdapterOptions {
     callbacks: DyeActionCallbacks;

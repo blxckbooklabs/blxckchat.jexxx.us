@@ -6,7 +6,8 @@ import { saveLastUsedProvider } from "./config.js";
 import { dispatchSlashCommand, isSlashCommand } from "./ui/slash/handler.js";
 import { formatSlashHelp } from "./ui/slash/registry.js";
 import { createSession } from "./ui/session/session-store.js";
-import { canRunBlessedTui, prepareStdinForTui, restoreTerminalForReadline, } from "./ui/tty.js";
+import { canRunBlessedTui, prepareStdinForTui, renderCleanExitScreen, restoreTerminalForReadline, } from "./ui/tty.js";
+import { getCurrentVersion } from "../updater.js";
 import { loadAutosaveSession } from "./ui/session/autosave.js";
 import { logCrash } from "./crash-log.js";
 const MIN_TERMINAL_COLS = 40;
@@ -95,7 +96,12 @@ async function startReadlineFallback(provider, _tools, providerLabel, storedConf
     });
     rl.on("close", () => {
         saveLastUsedProvider(activeConfig);
-        console.log(chalk.dim("\nSession ended."));
+        renderCleanExitScreen({
+            version: getCurrentVersion(),
+            providerLabel: `${activeConfig.provider}/${activeConfig.model}`,
+            messageCount: session.messages.length,
+            resumable: session.messages.length > 0,
+        });
         process.exit(0);
     });
 }

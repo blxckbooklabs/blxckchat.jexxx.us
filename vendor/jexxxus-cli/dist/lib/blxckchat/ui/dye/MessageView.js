@@ -127,7 +127,7 @@ function buildRenderLines(store, termWidth) {
                 const plain = stripTags(block.content);
                 lines.push({
                     key: `sys-${i}`,
-                    text: `┌ ${plain} ┐`,
+                    text: ` · ${plain}`,
                     color: "gray",
                     dim: true,
                 });

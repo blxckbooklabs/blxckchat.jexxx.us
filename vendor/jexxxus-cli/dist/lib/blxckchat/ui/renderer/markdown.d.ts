@@ -5,8 +5,8 @@ export declare function escapeBlessed(text: string): string;
 /** Short kingdom/garden href for TUI — avoids mid-slug line wraps on long URLs. */
 export declare function formatHrefForDisplay(href: string): string;
 export declare function markdownToBlessed(markdown: string): string;
-/** Render a user message — Pi-style compact pill (plain text). */
+/** Render a user message — OpenCode-style clean left-accent bar (plain text). */
 export declare function renderUserMessageBoxPlain(text: string): string;
-/** Render a user message — pink retro TV pill. */
+/** Render a user message — OpenCode-style clean pink left-accent bar. */
 export declare function renderUserMessageBox(text: string): string;
 //# sourceMappingURL=markdown.d.ts.map

@@ -40,4 +40,20 @@ export declare function writeTerminalResetSequences(): void;
 export declare function teardownBlessedScreen(screen?: blessed.Widgets.Screen): void;
 /** Prepare stdin/stdout after a failed or skipped blessed session. */
 export declare function restoreTerminalForReadline(screen?: blessed.Widgets.Screen): void;
+/**
+ * Clear the visible viewport AND scrollback buffer (equivalent to `clear` / Cmd+K)
+ * so the BLXCKCHAT TUI does not linger in the terminal after exit.
+ */
+export declare function clearTerminalCompletely(): void;
+export interface CleanExitScreenOptions {
+    version?: string;
+    providerLabel?: string;
+    messageCount?: number;
+    resumable?: boolean;
+}
+/**
+ * Tear down TUI escape modes, clear the terminal screen + scrollback,
+ * and print a minimal OpenCode-style JEXXXUS session summary.
+ */
+export declare function renderCleanExitScreen(options?: CleanExitScreenOptions): void;
 //# sourceMappingURL=tty.d.ts.map

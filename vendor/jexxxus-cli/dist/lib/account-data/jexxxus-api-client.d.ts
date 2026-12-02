@@ -22,4 +22,18 @@ export declare function fetchAccountExportViaApi(session: AuthenticatedAccountSe
     includeTv?: boolean;
     asUserId?: string;
 }): Promise<AccountExportPayload>;
+/**
+ * Execute an authenticated BLXCKCHAT/vault write tool remotely via JEXXXUS | API
+ * (`POST /api/v1/tools/execute`) using only the user's Clerk Bearer JWT — no
+ * local Supabase keys or `.env` required on the end-user machine.
+ */
+export declare function executeToolViaApi(session: AuthenticatedAccountSession, tool: string, args: Record<string, unknown>, confirm?: boolean): Promise<string>;
+/**
+ * Sync a local BLXCKBOOK export payload through JEXXXUS | API (`POST /api/v1/account/sync`)
+ * using only the user's Clerk Bearer JWT (zero local Supabase keys).
+ */
+export declare function syncBlxckbookExportViaApi(session: AuthenticatedAccountSession, blxckbook: {
+    contacts?: unknown[];
+    journal_entries?: unknown[];
+}): Promise<string>;
 //# sourceMappingURL=jexxxus-api-client.d.ts.map

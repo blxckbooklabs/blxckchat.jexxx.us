@@ -1,17 +1,8 @@
 /**
- * Port of tv.jexxx.us/src/lib/algorithm.ts's DevotionRank + heavyRankerShuffle —
- * the actual ranking logic the live site uses for its homepage feed, not the
- * separate `jexxx.us-algorithm`/`jexxx.us-algorithm-ml` repos (those are
- * reference/inspiration material — a full Twitter-scale recommendation
- * pipeline — not what's deployed). Kept as a pure, dependency-free module
- * (no React/Supabase) so it works identically here and on the site.
- *
- * Ranking signals (views/likes/saves/shares) are only present when the
- * catalog came from the local videos.json checkout (see tv.ts); remote
- * llms-full/RSS sources don't carry them, so scores fall back to 0 for
- * those fields — this still produces a per-call randomized shuffle instead
- * of the previous static catalog-order slice, just without the engagement
- * weighting.
+ * Port of tv.jexxx.us/src/lib/algorithm.ts's DevotionRank v2 + heavyRankerShuffle.
+ * Ranking signals (views, likes, saves, shares, rankingScore, trendingScore) are
+ * fetched live from JEXXXUS | API (`GET /api/v1/tv/videos`) so BLXCKCHAT,
+ * BLXCKCHAT Mini, and JEXXXUS | CLI stay algorithmically synced with tv.jexxx.us.
  */
 function getDaysSinceUpload(dateString) {
     if (!dateString || dateString === "Just now")
@@ -30,7 +21,10 @@ export function calculateDevotionScore(video) {
     const likeWeight = 10;
     const shareWeight = 25;
     const saveWeight = 100;
-    let baseScore = views * viewWeight + likes * likeWeight + shares * shareWeight + saves * saveWeight;
+    const computed = views * viewWeight + likes * likeWeight + shares * shareWeight + saves * saveWeight;
+    let baseScore = typeof video.rankingScore === "number" && video.rankingScore > computed
+        ? video.rankingScore
+        : computed;
     const daysOld = getDaysSinceUpload(video.uploadDate);
     if (daysOld <= 7) {
         const key = video.id ?? video.slug;

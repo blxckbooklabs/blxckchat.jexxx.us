@@ -163,10 +163,10 @@ export function createMessageBox(screen, options = {}) {
                     parts.push(block.content);
                     break;
                 case "error":
-                    parts.push(`${highlightSearch(`${TAG.pink}⚡ ${TAG.pinkEnd}{#f87171-fg}${escapeBlessed(block.content)}{/}`, searchQuery)}\n`);
+                    parts.push(`${highlightSearch(` {#f59e0b-fg}⚠{/} {#f87171-fg}${escapeBlessed(block.content)}{/}`, searchQuery)}\n`);
                     break;
                 case "system":
-                    parts.push(`${highlightSearch(`${TAG.dim}┌ ${TAG.dimEnd}${TAG.muted}${escapeBlessed(block.content)}${TAG.mutedEnd}${TAG.dim} ┐${TAG.dimEnd}`, searchQuery)}\n`);
+                    parts.push(`${highlightSearch(` ${TAG.pink}·${TAG.pinkEnd} ${TAG.muted}${escapeBlessed(block.content)}${TAG.mutedEnd}`, searchQuery)}\n`);
                     break;
             }
         }

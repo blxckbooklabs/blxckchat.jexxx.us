@@ -18,7 +18,8 @@ import { buildChromeDigestPlain, buildTuISnapshotWithChrome, } from "./renderer/
 import { copyToClipboard, getChromeDigestPath, getSnapshotPath, writeChromeDigest, writeSnapshot, } from "./session/tui-snapshot.js";
 import { coerceSlashLine } from "./slash/coerce.js";
 import { dispatchSlashCommand, isSlashCommand, parseSlashInput, } from "./slash/handler.js";
-import { writeTerminalResetSequences } from "./tty.js";
+import { renderCleanExitScreen } from "./tty.js";
+import { getCurrentVersion } from "../../updater.js";
 import { getDivinityPersonaById } from "../divinities/source.js";
 import { MessageQueue } from "./message-queue.js";
 import { logCrash } from "../crash-log.js";
@@ -608,9 +609,32 @@ export async function startTerminalChat(provider, tools, options) {
             autosaveSession(session);
         }
     };
+    let exiting = false;
+    let glitchTimer = null;
     const requestExit = () => {
+        if (exiting)
+            return;
+        exiting = true;
+        if (glitchTimer) {
+            clearInterval(glitchTimer);
+            glitchTimer = null;
+        }
         persistSessionState();
-        writeTerminalResetSequences();
+        let subtitle;
+        try {
+            subtitle = tui.topBar.getSubtitle();
+            tui.clear();
+            tui.unmount();
+        }
+        catch {
+            // TUI may already be unmounted
+        }
+        renderCleanExitScreen({
+            version: getCurrentVersion(),
+            providerLabel: subtitle ?? `${activeConfig.provider}/${activeConfig.model}`,
+            messageCount: session.messages.length,
+            resumable: session.messages.length > 0,
+        });
         process.exit(0);
     };
     const updateScrollStatus = () => {
@@ -724,10 +748,17 @@ export async function startTerminalChat(provider, tools, options) {
             }
             else {
                 const msg = err instanceof Error ? err.message : "Unknown error";
-                logCrash(`runAgent turn (provider: ${activeConfig.provider}/${activeConfig.model})`, err);
+                const isProviderQuotaOrAuth = /\b(401|402|403|429)\b|usage credits|spending limit|rate limit|free usage limit|invalid api key|unauthorized/i.test(msg);
+                if (!isProviderQuotaOrAuth) {
+                    logCrash(`runAgent turn (provider: ${activeConfig.provider}/${activeConfig.model})`, err);
+                }
                 tui.messageBox.cancelInFlightAssistant();
-                tui.messageBox.appendError(`[ERROR] ${msg} — full trace: ~/.jexxxus/crash.log`);
-                tui.statusBar.setMessage(`Error: ${msg}`);
+                tui.messageBox.appendError(isProviderQuotaOrAuth
+                    ? `${activeConfig.provider}/${activeConfig.model}: ${msg}\n   Tip: switch providers with /provider or models with /model.`
+                    : `[ERROR] ${msg} — full trace: ~/.jexxxus/crash.log`);
+                tui.statusBar.setMessage(isProviderQuotaOrAuth
+                    ? "Provider quota/auth limit — run /provider to switch"
+                    : `Error: ${msg}`);
             }
         }
         finally {
@@ -834,12 +865,25 @@ export async function startTerminalChat(provider, tools, options) {
         showIdleHero();
     }
     syncSnapshot();
-    const glitchTimer = setInterval(() => {
+    glitchTimer = setInterval(() => {
         tui.topBar.tickGlitch();
         tui.store.notify();
     }, 2800);
+    const onSignal = () => {
+        requestExit();
+    };
+    process.once("SIGINT", onSignal);
+    process.once("SIGTERM", onSignal);
     await tui.waitUntilExit();
-    clearInterval(glitchTimer);
+    process.off("SIGINT", onSignal);
+    process.off("SIGTERM", onSignal);
+    if (glitchTimer) {
+        clearInterval(glitchTimer);
+        glitchTimer = null;
+    }
+    if (!exiting) {
+        requestExit();
+    }
 }
 function isFreeTierZenModel(catalogId, modelId) {
     if (catalogId !== "opencode-zen")

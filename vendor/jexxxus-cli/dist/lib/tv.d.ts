@@ -1,8 +1,8 @@
 /**
- * Read-only access to **public** JEXXXUS | TV videos — the same catalog on
- * tv.jexxx.us. Never reads internal Obsidian TV docs, Supabase credentials,
- * or raw stream/embed URLs. Operators with a local clone use videos.json;
- * remote users use public llms-full.txt / feed.xml.
+ * Read-only access to **public** JEXXXUS | TV videos — synced live with
+ * JEXXXUS | API (`GET /api/v1/tv/videos` backed by Supabase `api.videos`)
+ * with automatic fallback to tv.jexxx.us live edge `llms-full.txt` / RSS.
+ * Never reads internal Obsidian TV docs or raw stream/embed URLs.
  */
 export declare const TV_DEFAULT_BASE_URL = "https://tv.jexxx.us";
 export interface TvPublicEndpoints {
@@ -32,22 +32,22 @@ export interface TvVideoMeta {
     categories: string[];
     tags: string[];
     thumbnail?: string;
-    source: "local" | "llms-full" | "llms" | "rss";
+    source: "api" | "local" | "llms-full" | "llms" | "rss";
     /**
-     * Ranking signals for the DevotionRank shuffle (see tv-algorithm.ts).
-     * Only present when parsed from the local videos.json catalog — remote
-     * llms-full/RSS sources don't carry them, so ranking degrades gracefully
-     * to recency + randomness for those (still much better than static
-     * catalog-order slicing, just without the engagement weighting).
+     * Live ranking signals for the DevotionRank v2 shuffle (see tv-algorithm.ts).
+     * Populated from live `GET /api/v1/tv/videos` (Supabase `api.videos`) so
+     * BLXCKCHAT, BLXCKCHAT Mini, and JEXXXUS | CLI stay algorithmically in-sync.
      */
     id?: string;
     views?: number;
     interactions?: TvVideoInteractions;
+    rankingScore?: number;
+    trendingScore?: number;
 }
 export interface TvVideo extends TvVideoMeta {
     body: string;
 }
-export type TvContentSource = "tv-repo" | "tv-llms-full" | "public-llms-full" | "public-llms" | "public-rss";
+export type TvContentSource = "live-api" | "tv-repo" | "tv-llms-full" | "public-llms-full" | "public-llms" | "public-rss";
 export interface TvContentSourceInfo {
     source: TvContentSource;
     detail: string;

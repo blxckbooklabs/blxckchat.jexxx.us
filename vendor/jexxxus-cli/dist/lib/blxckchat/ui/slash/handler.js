@@ -11,6 +11,7 @@ import { formatHeroHint, formatHeroSubtitle } from "../components/jexxxus-hero.j
 import { buildChromeDigestPlain } from "../renderer/plain-text.js";
 import { copyToClipboard, writeChromeDigest } from "../session/tui-snapshot.js";
 import { handleAccount } from "./account-handler.js";
+import { checkForUpdate } from "../../../updater.js";
 function findProviderConfig(name) {
     const file = loadCredentials();
     return (file.providers.find((p) => p.name.toLowerCase() === name.toLowerCase()) ?? null);
@@ -362,6 +363,32 @@ export async function dispatchSlashCommand(line, state) {
             return handleAccount(args);
         case "divinities":
             return handleDivinities(args, state);
+        case "update": {
+            const info = await checkForUpdate({ force: true });
+            if (!info.latestVersion) {
+                return {
+                    handled: true,
+                    messages: [
+                        `Current version: v${info.currentVersion} (${info.installMethod}).`,
+                        "Could not reach GitHub to check for updates right now.",
+                    ],
+                };
+            }
+            if (!info.updateAvailable) {
+                return {
+                    handled: true,
+                    messages: [`✓ JEXXXUS CLI v${info.currentVersion} is up to date.`],
+                };
+            }
+            return {
+                handled: true,
+                messages: [
+                    `✦ Update available: v${info.currentVersion} → v${info.latestVersion}`,
+                    `Exit BLXCKCHAT (/exit) and run \`jexxxus update\` to upgrade cleanly.`,
+                    `Release: ${info.releaseUrl}`,
+                ],
+            };
+        }
         default:
             return {
                 handled: true,

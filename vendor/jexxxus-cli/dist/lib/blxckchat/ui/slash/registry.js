@@ -32,6 +32,7 @@ export const BUILTIN_SLASH_COMMANDS = [
     },
     { name: "copy", description: "Copy full TUI snapshot to clipboard (chrome digest + visual)" },
     { name: "save", aliases: ["export"], description: "Export session to JSON" },
+    { name: "update", aliases: ["upgrade"], description: "Check for JEXXXUS CLI updates from GitHub" },
     { name: "reset", aliases: ["clear", "new"], description: "Clear conversation history" },
     { name: "exit", aliases: ["quit", "q"], description: "Exit BLXCKCHAT" },
 ];

@@ -1,6 +1,6 @@
 import blessed from "blessed";
 import { buildTopBarPlain } from "../renderer/plain-text.js";
-import { THEME, TAG, glitchNoise, crtCorner } from "../theme.js";
+import { THEME, TAG } from "../theme.js";
 export function createTopBar(screen, options = {}) {
     let subtitle = "Welcome to the kingdom.";
     let glitchSeed = 0;
@@ -20,16 +20,15 @@ export function createTopBar(screen, options = {}) {
     });
     const getPlainText = () => buildTopBarPlain(screen.width || 80, subtitle, glitchSeed);
     const render = () => {
-        const cols = screen.width;
-        const noise = glitchNoise(Math.min(cols - 2, 64), glitchSeed);
+        const cols = Math.max(40, screen.width || 80);
         const model = subtitle.length > cols - 28
             ? `${subtitle.slice(0, Math.max(8, cols - 31))}…`
             : subtitle;
-        const line1Left = `${crtCorner("tl")} ${TAG.pinkBold}BLXCKCHAT${TAG.pinkBoldEnd} ${TAG.dim}│${TAG.dimEnd} ${TAG.muted}${model}${TAG.mutedEnd}`;
-        const line1PlainLen = `BLXCKCHAT │ ${model}`.length;
-        const livePad = Math.max(2, cols - line1PlainLen - 6);
-        const line1 = `${line1Left}${" ".repeat(livePad)}${TAG.pink}▮ LIVE${TAG.pinkEnd} ${crtCorner("tr")}`;
-        const line2 = `${TAG.pink}${noise}${TAG.pinkEnd}`;
+        const line1Left = ` ${TAG.pinkBold}JEXXXUS | BLXCKCHAT${TAG.pinkBoldEnd} ${TAG.dim}·${TAG.dimEnd} ${TAG.muted}${model}${TAG.mutedEnd}`;
+        const line1PlainLen = ` JEXXXUS | BLXCKCHAT · ${model}`.length;
+        const livePad = Math.max(2, cols - line1PlainLen - 8);
+        const line1 = `${line1Left}${" ".repeat(livePad)}${TAG.pink}● LIVE${TAG.pinkEnd} `;
+        const line2 = `${TAG.dim}${"─".repeat(cols)}${TAG.dimEnd}`;
         bar.setContent(`${line1}\n${line2}`);
         screen.render();
         options.onUpdate?.();

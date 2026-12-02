@@ -4,7 +4,7 @@ import * as path from "path";
 import { fetchBlxckbookExport } from "./blxckbook-export.js";
 import { fetchNxtExport } from "./nxt-export.js";
 import { fetchAccountExportViaApi, getJexxxusApiBaseUrl, } from "./jexxxus-api-client.js";
-import { resolveAuthenticatedAccountSession } from "./session.js";
+import { clientForTarget, resolveAuthenticatedAccountSession } from "./session.js";
 const DEFAULT_EXPORTS_DIR = path.join(os.homedir(), ".jexxxus", "exports");
 function ensureDir(dir) {
     if (!fs.existsSync(dir)) {
@@ -54,11 +54,11 @@ export async function exportVaultToDisk(target, destinationDir) {
         }
     }
     if (target === "blxckbook" || target === "all") {
-        const payload = await fetchBlxckbookExport(session.blxckbook, creds.userId, creds.email);
+        const payload = await fetchBlxckbookExport(clientForTarget(session, "blxckbook"), creds.userId, creds.email);
         paths.push(writeExportFile(dir, `blxckbook-export-${date}.json`, payload));
     }
     if (target === "nxt" || target === "all") {
-        const payload = await fetchNxtExport(session.nxt, creds.userId);
+        const payload = await fetchNxtExport(clientForTarget(session, "nxt"), creds.userId);
         paths.push(writeExportFile(dir, `nxt-export-${date}.json`, payload));
     }
     return { paths };

@@ -1,5 +1,13 @@
 import * as fs from "fs";
-import { resolveAuthenticatedAccountSession } from "../../account-data/session.js";
+import { resolveAuthenticatedAccountSession, } from "../../account-data/session.js";
+import { executeToolViaApi, getJexxxusApiBaseUrl, syncBlxckbookExportViaApi, } from "../../account-data/jexxxus-api-client.js";
+/**
+ * In zero-key end-user sessions (no local Supabase .env), proxy vault writes
+ * through JEXXXUS | API (`POST /api/v1/tools/execute`) with the user's Clerk JWT.
+ */
+function shouldProxyWriteViaApi(session) {
+    return Boolean(getJexxxusApiBaseUrl()) && (!session.blxckbook || session.mode === "api");
+}
 import { addContact, updateContact, deleteContact, addJournalEntry, updateJournalEntry, deleteJournalEntry, addContactEvent, updateContactEvent, deleteContactEvent, managePlaylist, syncBlxckbookExport, } from "../../account-data/mutations.js";
 import { exportVaultToDisk } from "../../account-data/export-to-disk.js";
 import { CONTACT_UPDATABLE_FIELD_LIST, CONTACT_UPDATE_PROPERTIES, } from "./contact-update-schema.js";
@@ -68,6 +76,9 @@ export const addContactTool = {
         const resolved = await resolveAuthenticatedAccountSession();
         if (!resolved.ok)
             return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "add_contact", { ...args, name }, true);
+        }
         const options = {};
         if (typeof args.notes === "string")
             options.notes = args.notes;
@@ -137,6 +148,9 @@ export const updateContactTool = {
         const resolved = await resolveAuthenticatedAccountSession();
         if (!resolved.ok)
             return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "update_contact", { target, contactName, updates }, true);
+        }
         const result = await updateContact(resolved.session, target, contactName, updates);
         return result.message;
     },
@@ -168,6 +182,9 @@ export const deleteContactTool = {
         const resolved = await resolveAuthenticatedAccountSession();
         if (!resolved.ok)
             return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "delete_contact", { target, contactName }, true);
+        }
         const result = await deleteContact(resolved.session, target, contactName);
         return result.message;
     },
@@ -200,6 +217,9 @@ export const addJournalEntryTool = {
         const resolved = await resolveAuthenticatedAccountSession();
         if (!resolved.ok)
             return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "add_journal_entry", args, true);
+        }
         const options = {};
         if (Array.isArray(args.tags))
             options.tags = args.tags;
@@ -232,6 +252,9 @@ export const updateJournalEntryTool = {
         const resolved = await resolveAuthenticatedAccountSession();
         if (!resolved.ok)
             return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "update_journal_entry", args, true);
+        }
         const updates = {};
         if (typeof args.title === "string")
             updates.title = args.title;
@@ -263,6 +286,9 @@ export const deleteJournalEntryTool = {
         const resolved = await resolveAuthenticatedAccountSession();
         if (!resolved.ok)
             return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "delete_journal_entry", { entryIdOrTitle }, true);
+        }
         const result = await deleteJournalEntry(resolved.session, entryIdOrTitle);
         return result.message;
     },
@@ -294,6 +320,9 @@ export const manageContactEventTool = {
         const resolved = await resolveAuthenticatedAccountSession();
         if (!resolved.ok)
             return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "manage_contact_event", args, true);
+        }
         if (action === "create") {
             const contactName = String(args.contactName ?? "").trim();
             const title = typeof args.title === "string" ? args.title : "";
@@ -369,6 +398,9 @@ export const managePlaylistTool = {
         const resolved = await resolveAuthenticatedAccountSession();
         if (!resolved.ok)
             return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "manage_playlist", args, true);
+        }
         const playlistOptions = {};
         if (typeof args.newName === "string")
             playlistOptions.newName = args.newName;
@@ -444,6 +476,9 @@ export const syncExportFileTool = {
             .blxckbook;
         if (!blxckbook) {
             return 'Error: expected a { "blxckbook": { "contacts": [...], "journal_entries": [...] } } shape.';
+        }
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return syncBlxckbookExportViaApi(resolved.session, blxckbook);
         }
         const summary = await syncBlxckbookExport(resolved.session, blxckbook);
         return summary;

@@ -31,8 +31,8 @@ export const PROVIDER_CATALOG = [
         envKeys: ["ANTHROPIC_API_KEY"],
         suggestedModels: [
             "claude-sonnet-4-5",
-            "claude-3-5-sonnet-20241022",
-            "claude-3-5-haiku-20241022",
+            "claude-opus-4-5",
+            "claude-haiku-4-5",
         ],
         hint: "Claude API key from console.anthropic.com",
     },
@@ -42,7 +42,7 @@ export const PROVIDER_CATALOG = [
         adapter: "openai",
         requiresApiKey: true,
         envKeys: ["OPENAI_API_KEY"],
-        suggestedModels: ["gpt-4o", "gpt-4o-mini", "o1", "o1-mini"],
+        suggestedModels: ["gpt-5.2", "gpt-5", "gpt-5-mini", "o3", "o4-mini"],
         hint: "API key from platform.openai.com",
     },
     {
@@ -119,7 +119,8 @@ export const PROVIDER_CATALOG = [
         baseUrl: "https://api.x.ai/v1",
         requiresApiKey: true,
         envKeys: ["XAI_API_KEY"],
-        suggestedModels: ["grok-2-latest", "grok-2-vision-latest"],
+        suggestedModels: ["grok-4", "grok-4-fast", "grok-3", "grok-3-mini"],
+        hint: "API key from console.x.ai (live models auto-synced from models.dev + api.x.ai)",
     },
     {
         id: "together",

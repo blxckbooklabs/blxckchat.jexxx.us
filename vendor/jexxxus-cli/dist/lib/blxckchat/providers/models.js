@@ -1,5 +1,6 @@
 import { getCatalogEntry, listCatalogEntries, normalizeProviderId, resolveBaseUrl, } from "./catalog.js";
 import { listProvidersRedacted, } from "../config.js";
+import { getCachedModelsDevForProvider, getModelsDevForProvider, } from "./models-dev.js";
 const DEFAULT_OLLAMA_BASE = "http://localhost:11434";
 const DEFAULT_OPENAI_BASE = "https://api.openai.com/v1";
 const MODELS_FETCH_TIMEOUT_MS = 5000;
@@ -110,12 +111,12 @@ export async function listModelsForProvider(catalogId, opts) {
         return [...entry.suggestedModels];
     }
     const discoveryBase = resolveDiscoveryBaseUrl(entry, opts?.baseUrl);
-    if (!discoveryBase) {
-        return [...entry.suggestedModels];
-    }
     const apiKey = opts?.apiKey?.trim() || undefined;
-    const live = await fetchOpenAiCompatibleModels(discoveryBase, apiKey);
-    return mergeModelIds(entry.suggestedModels, live, normalized);
+    const [live, fromModelsDev] = await Promise.all([
+        discoveryBase ? fetchOpenAiCompatibleModels(discoveryBase, apiKey) : Promise.resolve([]),
+        getModelsDevForProvider(normalized),
+    ]);
+    return mergeModelIds(fromModelsDev.length > 0 ? [...fromModelsDev, ...entry.suggestedModels] : entry.suggestedModels, live, normalized);
 }
 /** Build deduplicated model suggestions for autocomplete and /model. */
 export async function listModelOptions(activeConfig) {
@@ -157,8 +158,10 @@ export async function listModelOptions(activeConfig) {
         }
     }
     for (const entry of listCatalogEntries()) {
-        for (const id of entry.suggestedModels.slice(0, 2)) {
-            push(id, entry.id, "catalog", `${entry.label} · ${id}`);
+        const dynamicModels = getCachedModelsDevForProvider(entry.id);
+        const topModels = (dynamicModels.length > 0 ? dynamicModels : entry.suggestedModels).slice(0, 3);
+        for (const id of topModels) {
+            push(id, entry.id, dynamicModels.length > 0 ? "live" : "catalog", `${entry.label} · ${id}`);
         }
     }
     return options;

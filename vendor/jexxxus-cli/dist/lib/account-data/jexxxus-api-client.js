@@ -94,4 +94,35 @@ export async function fetchAccountExportViaApi(session, options) {
     }
     return accountApiFetch(session, `/api/v1/account/export?${params.toString()}`);
 }
+/**
+ * Execute an authenticated BLXCKCHAT/vault write tool remotely via JEXXXUS | API
+ * (`POST /api/v1/tools/execute`) using only the user's Clerk Bearer JWT — no
+ * local Supabase keys or `.env` required on the end-user machine.
+ */
+export async function executeToolViaApi(session, tool, args, confirm = true) {
+    const payload = await accountApiFetch(session, "/api/v1/tools/execute", {
+        method: "POST",
+        body: JSON.stringify({ tool, args, confirm }),
+    });
+    if (typeof payload.result === "string")
+        return payload.result;
+    if (typeof payload.message === "string")
+        return payload.message;
+    return JSON.stringify(payload, null, 2);
+}
+/**
+ * Sync a local BLXCKBOOK export payload through JEXXXUS | API (`POST /api/v1/account/sync`)
+ * using only the user's Clerk Bearer JWT (zero local Supabase keys).
+ */
+export async function syncBlxckbookExportViaApi(session, blxckbook) {
+    const payload = await accountApiFetch(session, "/api/v1/account/sync", {
+        method: "POST",
+        body: JSON.stringify({ blxckbook }),
+    });
+    if (typeof payload.summary === "string")
+        return payload.summary;
+    if (typeof payload.message === "string")
+        return payload.message;
+    return JSON.stringify(payload, null, 2);
+}
 //# sourceMappingURL=jexxxus-api-client.js.map

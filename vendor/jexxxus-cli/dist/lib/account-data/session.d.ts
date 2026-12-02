@@ -9,10 +9,13 @@ export interface OperatorClients {
 }
 export interface AuthenticatedAccountSession {
     creds: Credentials;
-    blxckbook: SupabaseClient;
-    nxt: SupabaseClient;
-    /** api schema — private TV custom playlists (RLS-scoped) */
-    tv: SupabaseClient;
+    /** Direct RLS-scoped Supabase client (null in zero-key API-only mode via api.jexxx.us). */
+    blxckbook: SupabaseClient | null;
+    nxt: SupabaseClient | null;
+    /** api schema — private TV custom playlists (RLS-scoped; null in API-only mode). */
+    tv: SupabaseClient | null;
+    /** "api" when running zero-key against https://api.jexxx.us; "direct" when local Supabase env is loaded. */
+    mode?: "api" | "direct";
     isSuperAdmin: boolean;
     /** Service-role clients — only when super-admin + SUPABASE_KEY in .env */
     operator?: OperatorClients;
@@ -28,6 +31,11 @@ export type AccountSessionResult = {
     reason: AccountSessionFailure;
     message: string;
 };
+/**
+ * Run an async callback with a request-scoped account session resolver.
+ * Preferred over setAccountSessionResolver() in multi-tenant servers.
+ */
+export declare function runWithAccountSession<T>(resolver: () => Promise<AccountSessionResult>, fn: () => Promise<T>): Promise<T>;
 export declare function setAccountSessionResolver(resolver: (() => Promise<AccountSessionResult>) | null): void;
 /**
  * Resolve a signed-in user's RLS-scoped Supabase clients for both dashboards.
