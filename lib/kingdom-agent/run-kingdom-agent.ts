@@ -130,37 +130,54 @@ async function createKingdomToolLoopAgent(input: RunKingdomAgentInput) {
 export async function runKingdomAgent(
   input: RunKingdomAgentInput,
 ): Promise<RunKingdomAgentResult> {
-  const prepared = await createKingdomToolLoopAgent(input);
-  const { providerName, selectedModel } = prepared;
+  const sessionMod = await loadCliModule<{
+    runWithAccountSession?: <T>(
+      result: { ok: true; session: AuthenticatedAccountSession },
+      fn: () => Promise<T>,
+    ) => Promise<T>;
+  }>("lib/account-data/session.js");
 
-  try {
-    if (prepared.mode === "text-only") {
-      const result = await generateText({
-        model: prepared.aiModel,
-        system: prepared.systemPrompt,
+  const execute = async (): Promise<RunKingdomAgentResult> => {
+    const prepared = await createKingdomToolLoopAgent(input);
+    const { providerName, selectedModel } = prepared;
+
+    try {
+      if (prepared.mode === "text-only") {
+        const result = await generateText({
+          model: prepared.aiModel,
+          system: prepared.systemPrompt,
+          messages: prepared.aiMessages as never,
+        });
+        return {
+          text: result.text || "♡ Task complete.",
+          provider: providerName,
+          model: selectedModel,
+          steps: 1,
+        };
+      }
+
+      const result = await prepared.agent.generate({
         messages: prepared.aiMessages as never,
       });
+
       return {
         text: result.text || "♡ Task complete.",
         provider: providerName,
         model: selectedModel,
-        steps: 1,
+        steps: result.steps?.length ?? 0,
       };
+    } catch (err) {
+      throw new Error(formatKingdomAgentError(err, providerName, selectedModel));
     }
+  };
 
-    const result = await prepared.agent.generate({
-      messages: prepared.aiMessages as never,
-    });
-
-    return {
-      text: result.text || "♡ Task complete.",
-      provider: providerName,
-      model: selectedModel,
-      steps: result.steps?.length ?? 0,
-    };
-  } catch (err) {
-    throw new Error(formatKingdomAgentError(err, providerName, selectedModel));
+  if (typeof sessionMod.runWithAccountSession === "function") {
+    return sessionMod.runWithAccountSession(
+      { ok: true, session: input.session },
+      execute,
+    );
   }
+  return execute();
 }
 
 /**

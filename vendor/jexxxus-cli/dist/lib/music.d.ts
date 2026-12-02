@@ -1,7 +1,7 @@
 /**
- * Read-only access to public JEXXXUS Music surfaces — music.jexxx.us (Crucifly
- * Records), docs.jexxx.us/music, Traktrain beat store, and artist link hubs.
- * No private catalog API exists; beats/kits are embedded via Traktrain widgets.
+ * Read-only access to public JEXXXUS Music surfaces — live-synced with
+ * JEXXXUS | API (`GET /api/v1/music/catalog`) with fallback to canonical
+ * Crucifly Records catalog and music.jexxx.us/llms.txt.
  */
 export declare const MUSIC_DEFAULT_BASE_URL = "https://music.jexxx.us";
 export declare const MUSIC_DOCS_URL = "https://docs.jexxx.us/music";
@@ -23,6 +23,8 @@ export interface MusicCatalogEntry {
 }
 /** Curated catalog from music.jexxx.us, public llms.txt, and docs.jexxx.us/music. */
 export declare const MUSIC_CATALOG: readonly MusicCatalogEntry[];
+/** Live-synced catalog from JEXXXUS | API (`GET /api/v1/music/catalog`) with static fallback. */
+export declare function fetchLiveMusicCatalog(force?: boolean): Promise<MusicCatalogEntry[]>;
 export declare function getMusicPublicBaseUrl(): string;
 export declare function getMusicPublicEndpoints(baseUrl?: string): MusicPublicEndpoints;
 export declare function listMusicCatalog(limit?: number): MusicCatalogEntry[];

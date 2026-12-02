@@ -25,13 +25,13 @@ export interface VeilArticleMeta {
     category?: string;
     categorySlug?: string;
     url: string;
-    source: "local" | "rss";
+    source: "api" | "local" | "rss";
 }
 export interface VeilArticle extends VeilArticleMeta {
     body: string;
     bodyFormat: "markdown" | "html";
 }
-export type VeilContentSource = "veil-repo" | "obsidian-mirror" | "public-rss";
+export type VeilContentSource = "live-api" | "veil-repo" | "obsidian-mirror" | "public-rss";
 export interface VeilContentSourceInfo {
     source: VeilContentSource;
     detail: string;
@@ -43,7 +43,7 @@ export declare function getVeilPublicEndpoints(baseUrl?: string): VeilPublicEndp
 export declare function slugifyVeil(text: string): string;
 /** Parse a public VEIL RSS feed (used by remote fallback and tests). */
 export declare function parseVeilRssFeed(xml: string, baseUrl?: string): VeilArticle[];
-/** Load all public VEIL articles (local posts when available, else RSS). */
+/** Load all public VEIL articles (explicit local override first, else live API → RSS → local). */
 export declare function listVeilArticles(): Promise<VeilArticleMeta[]>;
 export declare function searchVeilArticles(articles: VeilArticleMeta[], query: string, limit?: number): VeilArticleMeta[];
 export declare function getVeilArticle(slugOrQuery: string): Promise<VeilArticle | null>;

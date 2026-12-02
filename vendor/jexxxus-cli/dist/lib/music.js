@@ -1,7 +1,8 @@
+import { getJexxxusApiBaseUrl } from "./account-data/jexxxus-api-client.js";
 /**
- * Read-only access to public JEXXXUS Music surfaces — music.jexxx.us (Crucifly
- * Records), docs.jexxx.us/music, Traktrain beat store, and artist link hubs.
- * No private catalog API exists; beats/kits are embedded via Traktrain widgets.
+ * Read-only access to public JEXXXUS Music surfaces — live-synced with
+ * JEXXXUS | API (`GET /api/v1/music/catalog`) with fallback to canonical
+ * Crucifly Records catalog and music.jexxx.us/llms.txt.
  */
 export const MUSIC_DEFAULT_BASE_URL = "https://music.jexxx.us";
 export const MUSIC_DOCS_URL = "https://docs.jexxx.us/music";
@@ -97,7 +98,35 @@ export const MUSIC_CATALOG = [
     },
 ];
 let llmsCache = null;
-const LLMS_CACHE_MS = 10 * 60 * 1000;
+let liveMusicCache = null;
+const LLMS_CACHE_MS = 2 * 60 * 1000;
+/** Live-synced catalog from JEXXXUS | API (`GET /api/v1/music/catalog`) with static fallback. */
+export async function fetchLiveMusicCatalog(force = false) {
+    const now = Date.now();
+    if (!force && liveMusicCache && now - liveMusicCache.fetchedAt < LLMS_CACHE_MS) {
+        return liveMusicCache.entries;
+    }
+    const apiBase = getJexxxusApiBaseUrl();
+    if (apiBase) {
+        try {
+            const res = await fetch(`${apiBase.replace(/\/$/, "")}/api/v1/music/catalog`, {
+                headers: { Accept: "application/json" },
+                signal: AbortSignal.timeout(8_000),
+            });
+            if (res.ok) {
+                const payload = (await res.json());
+                if (Array.isArray(payload.entries) && payload.entries.length > 0) {
+                    liveMusicCache = { fetchedAt: now, entries: payload.entries };
+                    return payload.entries;
+                }
+            }
+        }
+        catch {
+            // fall back to static catalog
+        }
+    }
+    return [...MUSIC_CATALOG];
+}
 export function getMusicPublicBaseUrl() {
     const raw = process.env.MUSIC_PUBLIC_BASE_URL?.trim();
     return raw && raw.startsWith("http") ? raw.replace(/\/+$/, "") : MUSIC_DEFAULT_BASE_URL;

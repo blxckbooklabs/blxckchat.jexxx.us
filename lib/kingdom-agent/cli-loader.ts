@@ -4,11 +4,12 @@ import { pathToFileURL } from "node:url";
 
 const moduleCache = new Map<string, Promise<unknown>>();
 
-/** Resolve built jexxx.us-cli dist: monorepo sibling first, then vendored copy. */
+/** Resolve built @jexxxus/cli dist: monorepo sibling → installed npm package → vendored fallback. */
 export function cliDistRoot(): string {
   const cwd = process.cwd();
   const candidates = [
     path.resolve(cwd, "..", "jexxx.us-cli", "dist"),
+    path.resolve(cwd, "node_modules", "@jexxxus", "cli", "dist"),
     path.resolve(cwd, "vendor", "jexxxus-cli", "dist"),
   ];
 
@@ -19,7 +20,7 @@ export function cliDistRoot(): string {
   }
 
   throw new Error(
-    "jexxx.us-cli dist not found. Run `bash scripts/vendor-jexxxus-cli.sh` (prebuild) or keep ../jexxx.us-cli built in the monorepo.",
+    "@jexxxus/cli dist not found. Install `@jexxxus/cli` via npm, run `bash scripts/vendor-jexxxus-cli.sh`, or keep ../jexxx.us-cli built in the monorepo.",
   );
 }
 
