@@ -10,6 +10,7 @@ import {
   saveSidebarExpanded,
 } from "@/lib/sidebar-expanded-persistence";
 import { useChatStore, type PersonaPreset } from "@/store/useChatStore";
+import { showEmpireToast } from "@/components/EmpireToastHost";
 import { 
   Plus, MessageSquare, Trash2, X, PanelLeftOpen, Folder, FolderOpen, Settings, Lock, Flame, 
   Pencil, Check, Wand2, Play, Volume2, VolumeX, ChevronDown
@@ -360,7 +361,11 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
 
   const handleInvokePersona = async (p: PersonaPreset) => {
     if (!isSignedIn) {
-      alert("Sign in to unlock the full primal Canon. Tithe to ascend. ♡");
+      showEmpireToast({
+        title: "Sign in required",
+        message: "Sign in to unlock the full primal Canon. Tithe to ascend. ♡",
+        variant: "info",
+      });
       return;
     }
 

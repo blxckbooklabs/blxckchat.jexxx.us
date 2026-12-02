@@ -12,6 +12,7 @@ import {
 } from "@/lib/metadata.config";
 import { KingdomThemeSync } from "@/components/KingdomThemeSync";
 import { ShootingStars } from "@/components/ShootingStars";
+import { EmpireToastHost } from "@/components/EmpireToastHost";
 
 export const dynamic = "force-dynamic";
 
@@ -150,6 +151,7 @@ gtag('config', '${process.env.NEXT_PUBLIC_GTAG_ID}');`,
               </div>
             </DomainRouting>
           </div>
+          <EmpireToastHost />
           <Analytics />
         </body>
       </html>

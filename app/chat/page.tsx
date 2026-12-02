@@ -12,6 +12,7 @@ import ChatSidebar from "@/components/ChatSidebar";
 import { ZoomModal } from "@/components/ZoomModal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AuthButton } from "@/components/AuthButton";
+import { showEmpireToast } from "@/components/EmpireToastHost";
 import { useChatStore, Message, MessageAttachment } from "@/store/useChatStore";
 import { formatChatMessageHtml } from "@/lib/chat-message-html";
 import {
@@ -798,7 +799,12 @@ const [globalContext, setGlobalContext] = useState("");
       if (providerName === 'ollama' && typeof window !== 'undefined' && window.location.protocol === 'https:') {
         msg = `${msg}\n\n💡 JEXXXUS Tip: Since you are on HTTPS, your browser blocks direct HTTP requests to local Ollama (localhost). To connect:\n1. Use an HTTPS tunnel (e.g. ngrok or cloudflared) and paste the HTTPS URL in the API Key/URL field.\n2. Or run the app locally using 'npm run dev'.`;
       }
-      alert(`⚠️ Could not refresh model list:\n\n${msg}`);
+      showEmpireToast({
+        title: "Could not refresh model list",
+        message: msg,
+        variant: "error",
+        durationMs: 7000,
+      });
     } finally {
       setIsFetchingModels(false);
     }

@@ -4,7 +4,7 @@ import {
   type ModelsProvider,
 } from '@/lib/provider-models';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',

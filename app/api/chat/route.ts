@@ -22,7 +22,7 @@ import {
 } from '@/lib/chat-message-normalizer';
 import { stripSpicyCanon } from '@/lib/spicy-mode';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 export const maxDuration = 60; // Extend Vercel timeout for slow Web Search requests
 
 // CORS headers for cross-origin requests
