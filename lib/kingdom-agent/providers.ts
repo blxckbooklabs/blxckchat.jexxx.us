@@ -113,6 +113,14 @@ export const KINGDOM_PROVIDERS: Record<
   },
 };
 
+const OPENAI_CHAT_COMPLETIONS_PROVIDERS = new Set<AgentProvider>([
+  "venice",
+  "kimi",
+  "ollama",
+  "bonsai",
+  "kingdom",
+]);
+
 export function createKingdomModel(
   provider: AgentProvider,
   apiKey: string,
@@ -124,5 +132,10 @@ export function createKingdomModel(
   }
   const selectedModel = model || config.defaultModel;
   const aiProvider = config.createProvider(apiKey ?? "");
-  return { model: aiProvider(selectedModel), providerName: config.name, selectedModel };
+  const aiModel =
+    OPENAI_CHAT_COMPLETIONS_PROVIDERS.has(provider) &&
+    typeof aiProvider.chat === "function"
+      ? aiProvider.chat(selectedModel)
+      : aiProvider(selectedModel);
+  return { model: aiModel, providerName: config.name, selectedModel };
 }

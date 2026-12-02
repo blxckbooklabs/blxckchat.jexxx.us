@@ -101,7 +101,14 @@ export async function POST(req: Request) {
       );
       if (nativePlan) {
         resolvedProvider = nativePlan.primary.provider;
-        resolvedModel = nativePlan.primary.model;
+        const requestedChatModel =
+          typeof model === "string" &&
+          model.trim() &&
+          providerKey === nativePlan.primary.provider &&
+          !/(imagine|image|video|audio|tts|whisper|embed|realtime|moderation|transcribe)/i.test(model)
+            ? model.trim()
+            : "";
+        resolvedModel = requestedChatModel || nativePlan.primary.model;
         apiKey = nativePlan.primary.apiKey;
         nativeFallback = nativePlan.fallback;
       } else {

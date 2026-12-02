@@ -135,6 +135,9 @@ export async function POST(req: Request) {
 
     const wantStream = body.stream !== false;
 
+    const errMsg = (err: unknown) =>
+      err instanceof Error ? err.message : String(err);
+
     const executeWithOptionalFallback = async <T>(
       runWithCreds: (creds: {
         provider: AgentProvider;
@@ -154,13 +157,19 @@ export async function POST(req: Request) {
         }
         console.warn(
           `[Mini Kingdom Agent] Primary native provider (${nativePlan.primary.provider}) failed, falling back to ${nativePlan.fallback.provider}:`,
-          primaryErr instanceof Error ? primaryErr.message : primaryErr,
+          errMsg(primaryErr),
         );
-        return await runWithCreds({
-          provider: nativePlan.fallback.provider,
-          apiKey: nativePlan.fallback.apiKey,
-          model: nativePlan.fallback.model,
-        });
+        try {
+          return await runWithCreds({
+            provider: nativePlan.fallback.provider,
+            apiKey: nativePlan.fallback.apiKey,
+            model: nativePlan.fallback.model,
+          });
+        } catch (fallbackErr) {
+          throw new Error(
+            `${errMsg(primaryErr)} | Fallback ${nativePlan.fallback.provider} also failed: ${errMsg(fallbackErr)}`,
+          );
+        }
       }
     };
 
