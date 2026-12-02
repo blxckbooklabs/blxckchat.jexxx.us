@@ -8,7 +8,7 @@ import { executeToolViaApi, getJexxxusApiBaseUrl, syncBlxckbookExportViaApi, } f
 function shouldProxyWriteViaApi(session) {
     return Boolean(getJexxxusApiBaseUrl()) && (!session.blxckbook || session.mode === "api");
 }
-import { addContact, updateContact, deleteContact, addJournalEntry, updateJournalEntry, deleteJournalEntry, addContactEvent, updateContactEvent, deleteContactEvent, sendDateInvite, respondToDateInvite, managePlaylist, syncBlxckbookExport, } from "../../account-data/mutations.js";
+import { addContact, updateContact, deleteContact, addJournalEntry, updateJournalEntry, deleteJournalEntry, addContactEvent, updateContactEvent, deleteContactEvent, sendDateInvite, respondToDateInvite, addTimelineEvent, managePlaylist, syncBlxckbookExport, } from "../../account-data/mutations.js";
 import { exportVaultToDisk } from "../../account-data/export-to-disk.js";
 import { CONTACT_UPDATABLE_FIELD_LIST, CONTACT_UPDATE_PROPERTIES, } from "./contact-update-schema.js";
 function resolveContactUpdates(args) {
@@ -241,6 +241,11 @@ export const updateJournalEntryTool = {
             title: { type: "string", description: "New title (omit to leave unchanged)" },
             content: { type: "string", description: "New content (omit to leave unchanged)" },
             tags: { type: "array", items: { type: "string" }, description: "New tags (omit to leave unchanged)" },
+            linkedContactNames: {
+                type: "array",
+                items: { type: "string" },
+                description: "Optional replacement list of linked contact names (fuzzy-matched)",
+            },
         },
         required: ["entryIdOrTitle"],
     },
@@ -262,7 +267,46 @@ export const updateJournalEntryTool = {
             updates.content = args.content;
         if (Array.isArray(args.tags))
             updates.tags = args.tags;
+        if (Array.isArray(args.linkedContactNames)) {
+            updates.linkedContactNames = args.linkedContactNames.filter((x) => typeof x === "string");
+        }
         const result = await updateJournalEntry(resolved.session, entryIdOrTitle, updates);
+        return result.message;
+    },
+};
+export const addTimelineEventTool = {
+    name: "add_timeline_event",
+    description: "Add a non-date BLXCKBOOK timeline event or milestone (api.timeline_events), optionally " +
+        "linked to a contact by name. Returns a clickable BLXCKBOOK Timeline link. Requires /auth login.",
+    parameters: {
+        type: "object",
+        properties: {
+            title: { type: "string", description: "Milestone or timeline event title" },
+            kind: { type: "string", description: "Event kind (default: milestone)" },
+            happensAt: { type: "string", description: "ISO timestamp (defaults to now)" },
+            contactName: { type: "string", description: "Optional contact name to link" },
+        },
+        required: ["title"],
+    },
+    requiresConfirmation: true,
+    async execute(args) {
+        const title = String(args.title ?? "").trim();
+        if (!title)
+            return "Error: title is required.";
+        const resolved = await resolveAuthenticatedAccountSession();
+        if (!resolved.ok)
+            return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "add_timeline_event", args, true);
+        }
+        const fields = { title };
+        if (typeof args.kind === "string")
+            fields.kind = args.kind;
+        if (typeof args.happensAt === "string")
+            fields.happensAt = args.happensAt;
+        if (typeof args.contactName === "string")
+            fields.contactName = args.contactName;
+        const result = await addTimelineEvent(resolved.session, fields);
         return result.message;
     },
 };

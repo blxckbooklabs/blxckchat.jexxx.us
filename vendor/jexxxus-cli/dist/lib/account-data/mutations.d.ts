@@ -75,12 +75,34 @@ export interface JournalEntryMutationResult {
     ok: boolean;
     message: string;
 }
-/** Update an existing BLXCKBOOK journal entry's title/content/tags, matched by id or title. */
+/** Update an existing BLXCKBOOK journal entry's title/content/tags/contact links, matched by id or title. */
 export declare function updateJournalEntry(session: AuthenticatedAccountSession, entryIdOrTitle: string, updates: {
     title?: string;
     content?: string;
     tags?: string[];
+    linkedContactNames?: string[];
 }): Promise<JournalEntryMutationResult>;
+/** Add a non-date BLXCKBOOK timeline event / milestone directly in api.timeline_events. */
+export declare function addTimelineEvent(session: AuthenticatedAccountSession, fields: {
+    title: string;
+    kind?: string;
+    happensAt?: string;
+    contactName?: string;
+}): Promise<{
+    ok: boolean;
+    message: string;
+    eventId?: string;
+}>;
+/** Mark unread contact_notifications and system_notifications as read. */
+export declare function markNotificationsRead(session: AuthenticatedAccountSession, notificationIds?: string[]): Promise<{
+    ok: boolean;
+    message: string;
+}>;
+/** Query Relationship Points tiers & recent point_transactions ledger. */
+export declare function getPointLedgerSummary(session: AuthenticatedAccountSession, limit?: number): Promise<{
+    ok: boolean;
+    message: string;
+}>;
 /** Delete a BLXCKBOOK journal entry (and its contact links), matched by id or title. */
 export declare function deleteJournalEntry(session: AuthenticatedAccountSession, entryIdOrTitle: string): Promise<JournalEntryMutationResult>;
 /** Delete a BLXCKBOOK contact or NXT vessel by fuzzy name match. */

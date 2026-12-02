@@ -39,19 +39,6 @@ const nextConfig = {
   // API routes must not 308-redirect on preflight OPTIONS (breaks cross-origin CORS).
   skipTrailingSlashRedirect: true,
 
-  // Same-origin JEXXXUS Edge TTS proxy (en-US-AriaNeural — parity with VEIL & Bible).
-  async rewrites() {
-    const ttsUpstream = (
-      process.env.TTS_UPSTREAM ||
-      process.env.NEXT_PUBLIC_API_URL ||
-      "https://api.jexxx.us"
-    ).replace(/\/$/, "");
-    return [
-      { source: "/api/v1/tts", destination: `${ttsUpstream}/api/v1/tts` },
-      { source: "/api/v1/tts/:path*", destination: `${ttsUpstream}/api/v1/tts/:path*` },
-    ];
-  },
-
   // CORS for Mini / BLXCKBOOK satellite widgets calling BLXCKCHAT APIs with Bearer auth.
   async headers() {
     const miniCors = [
