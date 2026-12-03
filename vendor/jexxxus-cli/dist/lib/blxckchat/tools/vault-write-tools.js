@@ -8,7 +8,7 @@ import { executeToolViaApi, getJexxxusApiBaseUrl, syncBlxckbookExportViaApi, } f
 function shouldProxyWriteViaApi(session) {
     return Boolean(getJexxxusApiBaseUrl()) && (!session.blxckbook || session.mode === "api");
 }
-import { addContact, updateContact, updateContactContext, deleteContact, addJournalEntry, updateJournalEntry, deleteJournalEntry, addContactEvent, updateContactEvent, deleteContactEvent, sendDateInvite, respondToDateInvite, addTimelineEvent, managePlaylist, syncBlxckbookExport, } from "../../account-data/mutations.js";
+import { addContact, updateContact, updateContactContext, uploadContactMarkdownFile, deleteContact, addJournalEntry, updateJournalEntry, deleteJournalEntry, addContactEvent, updateContactEvent, deleteContactEvent, sendDateInvite, respondToDateInvite, addTimelineEvent, managePlaylist, syncBlxckbookExport, } from "../../account-data/mutations.js";
 import { exportVaultToDisk } from "../../account-data/export-to-disk.js";
 import { CONTACT_UPDATABLE_FIELD_LIST, CONTACT_UPDATE_PROPERTIES, } from "./contact-update-schema.js";
 function resolveContactUpdates(args) {
@@ -208,6 +208,80 @@ export const updateContactContextTool = {
         if (sectionHeading)
             contextOpts.sectionHeading = sectionHeading;
         const result = await updateContactContext(resolved.session, contactName, markdown, contextOpts);
+        return result.message;
+    },
+};
+export const uploadContactMarkdownTool = {
+    name: "upload_contact_markdown",
+    description: "Save an attached or pasted Markdown file (e.g. Granola meeting notes, call transcript, or dossier) " +
+        "into a contact's multi-file Markdown Context Vault (`public.contact_markdown_files`) in BLXCKBOOK " +
+        "and NXT. Optionally pin it to the top. Call update_contact_context too if you also want to distill " +
+        "key takeaways into the contact's top-level Master Context File. Requires /auth login.",
+    parameters: {
+        type: "object",
+        properties: {
+            contactName: {
+                type: "string",
+                description: "Contact name to fuzzy-match in BLXCKBOOK",
+            },
+            title: {
+                type: "string",
+                description: "Short human-readable title for the Markdown file (e.g. 'Granola Notes — Dec 2')",
+            },
+            content: {
+                type: "string",
+                description: "Full Markdown content of the file",
+            },
+            filename: {
+                type: "string",
+                description: "Optional filename ending in .md",
+            },
+            source: {
+                type: "string",
+                enum: ["upload", "granola", "call_transcript", "blxckchat", "manual"],
+                description: "Optional source label",
+            },
+            isPinned: {
+                type: "boolean",
+                description: "Pin this file to the top of the contact's vault files list",
+            },
+        },
+        required: ["contactName", "title", "content"],
+    },
+    requiresConfirmation: false,
+    async execute(args) {
+        const contactName = String(args.contactName ?? "").trim();
+        const title = String(args.title ?? "").trim();
+        const content = String(args.content ?? "").trim();
+        const filename = typeof args.filename === "string" && args.filename.trim()
+            ? args.filename.trim()
+            : undefined;
+        const source = args.source === "upload" ||
+            args.source === "granola" ||
+            args.source === "call_transcript" ||
+            args.source === "blxckchat" ||
+            args.source === "manual"
+            ? args.source
+            : undefined;
+        const isPinned = Boolean(args.isPinned);
+        if (!contactName)
+            return "Error: contactName is required.";
+        if (!title)
+            return "Error: title is required.";
+        if (!content)
+            return "Error: content is required.";
+        const resolved = await resolveAuthenticatedAccountSession();
+        if (!resolved.ok)
+            return `Error: ${resolved.message}`;
+        if (shouldProxyWriteViaApi(resolved.session)) {
+            return executeToolViaApi(resolved.session, "upload_contact_markdown", { contactName, title, content, filename, source, isPinned }, true);
+        }
+        const opts = { isPinned };
+        if (filename)
+            opts.filename = filename;
+        if (source)
+            opts.source = source;
+        const result = await uploadContactMarkdownFile(resolved.session, contactName, title, content, opts);
         return result.message;
     },
 };

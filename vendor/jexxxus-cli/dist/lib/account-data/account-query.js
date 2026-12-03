@@ -220,6 +220,29 @@ export async function executeAccountQuery(session, args) {
             catch {
                 /* table optional until migration applied */
             }
+            // Also include uploaded & pinned Markdown files from public.contact_markdown_files
+            let markdownFilesSection = "";
+            try {
+                const { data: mdRows } = await nxtVault.client
+                    .from("contact_markdown_files")
+                    .select("title, filename, source, is_pinned, word_count, content")
+                    .eq("user_id", userId)
+                    .eq("contact_id", contact.id)
+                    .order("is_pinned", { ascending: false })
+                    .order("updated_at", { ascending: false })
+                    .limit(10);
+                if (mdRows && mdRows.length > 0) {
+                    const formattedFiles = mdRows.map((f) => {
+                        const pin = f.is_pinned ? "[PINNED] " : "";
+                        const excerpt = truncateNotes(String(f.content ?? ""), 700);
+                        return `• ${pin}${String(f.title ?? f.filename ?? "Untitled")} (${String(f.source ?? "upload")}, ${f.word_count ?? 0} words)\n  ${excerpt}`;
+                    });
+                    markdownFilesSection = `\n\nUploaded Vault Markdown Files (${mdRows.length}):\n${formattedFiles.join("\n")}`;
+                }
+            }
+            catch {
+                /* table optional until migration applied */
+            }
             const vaultMd = (contact.notes ?? "").trim();
             const vaultText = vaultMd
                 ? vaultMd.length > 6000
@@ -234,7 +257,8 @@ export async function executeAccountQuery(session, args) {
                 `Tags: ${contact.tags.length ? contact.tags.join(", ") : "(none)"}`,
                 `Last active: ${contact.lastActive}`,
                 `Open in BLXCKBOOK: https://dxsh.blxckbook.jexxx.us/#contacts/${contact.id}`,
-                `Markdown Context Vault:\n${vaultText}${callTranscriptSection}`,
+                `Open in NXT: https://dxsh.nxt.jexxx.us/contacts/${contact.id}`,
+                `Master Context Vault:\n${vaultText}${markdownFilesSection}${callTranscriptSection}`,
             ].join("\n");
         }
         case "transcripts": {

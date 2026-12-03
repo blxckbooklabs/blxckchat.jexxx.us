@@ -4,6 +4,7 @@ export declare function resolveAddContactName(args: Record<string, unknown>): st
 export declare const addContactTool: BlxckchatTool;
 export declare const updateContactTool: BlxckchatTool;
 export declare const updateContactContextTool: BlxckchatTool;
+export declare const uploadContactMarkdownTool: BlxckchatTool;
 export declare const deleteContactTool: BlxckchatTool;
 export declare const addJournalEntryTool: BlxckchatTool;
 export declare const updateJournalEntryTool: BlxckchatTool;

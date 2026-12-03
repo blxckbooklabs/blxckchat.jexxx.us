@@ -240,8 +240,18 @@ export async function updateContactContext(session, contactName, markdown, optio
     }
     else {
         const today = new Date().toISOString().slice(0, 10);
-        const heading = (options?.sectionHeading ?? "BLXCKCHAT Context").trim();
-        const block = `### ${heading} (${today})\n${cleanMarkdown}`;
+        const heading = (options?.sectionHeading ?? "BLXCKCHAT Agent Notes").trim();
+        const taggedMarkdown = cleanMarkdown
+            .split("\n")
+            .map((line) => {
+            const t = line.trim();
+            if ((t.startsWith("- ") || t.startsWith("* ")) && !/^[-*]\s+\[AI\]/i.test(t)) {
+                return `- [AI] ${t.slice(2).trim()}`;
+            }
+            return line;
+        })
+            .join("\n");
+        const block = `## ${heading} (${today})\n${taggedMarkdown}`;
         nextNotes = existing ? `${existing}\n\n${block}` : `# ${match.name} — Context Vault\n\n${block}`;
     }
     const { error: updateError } = await vault.client
@@ -261,6 +271,73 @@ export async function updateContactContext(session, contactName, markdown, optio
         message: `${mode === "replace" ? "Replaced" : "Appended"} Markdown Context Vault for "${match.name}" ` +
             `(${kindLabel}; synced to BLXCKBOOK, NXT, and simulated chat memory).\n` +
             `Open dossier: ${contactUrl}`,
+    };
+}
+export async function uploadContactMarkdownFile(session, contactName, title, content, options) {
+    const cleanContent = content.trim();
+    if (!cleanContent) {
+        return { ok: false, message: "Markdown file content cannot be empty." };
+    }
+    let bbVault;
+    let nxtVault;
+    try {
+        bbVault = resolveVaultClient(session, "blxckbook");
+        nxtVault = resolveVaultClient(session, "nxt");
+    }
+    catch (err) {
+        return { ok: false, message: err instanceof Error ? err.message : String(err) };
+    }
+    const { data: rows, error: findError } = await bbVault.client
+        .from("contacts")
+        .select("id, name")
+        .eq("user_id", bbVault.effectiveUserId);
+    if (findError) {
+        return { ok: false, message: `Lookup failed: ${findError.message}` };
+    }
+    const match = fuzzyMatchContact((rows ?? []), contactName);
+    if (!match) {
+        return {
+            ok: false,
+            message: `No contact matching "${contactName}" found in BLXCKBOOK.`,
+        };
+    }
+    const cleanTitle = title.trim() || "BLXCKCHAT Markdown Note";
+    const slug = cleanTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+    const filename = options?.filename?.trim() || `${slug || "note"}.md`;
+    const source = options?.source ??
+        (/granola/i.test(filename + cleanTitle + cleanContent.slice(0, 300))
+            ? "granola"
+            : "blxckchat");
+    const wordCount = cleanContent.split(/\s+/).filter(Boolean).length;
+    const { error: insertErr } = await nxtVault.client
+        .from("contact_markdown_files")
+        .insert({
+        user_id: nxtVault.effectiveUserId,
+        contact_id: match.id,
+        title: cleanTitle,
+        filename,
+        content: cleanContent.slice(0, 60000),
+        source,
+        is_pinned: Boolean(options?.isPinned),
+        word_count: wordCount,
+    });
+    if (insertErr) {
+        return {
+            ok: false,
+            message: `Failed to save Markdown file: ${insertErr.message}`,
+        };
+    }
+    return {
+        ok: true,
+        contactId: match.id,
+        contactName: match.name,
+        message: `Saved Markdown file "${cleanTitle}" (${wordCount} words${options?.isPinned ? ", pinned" : ""}) ` +
+            `to ${match.name}'s Vault.\n` +
+            `BLXCKBOOK: https://dxsh.blxckbook.jexxx.us/#contacts/${match.id}\n` +
+            `NXT: https://dxsh.nxt.jexxx.us/contacts/${match.id}`,
     };
 }
 /**

@@ -66,9 +66,13 @@ never put phone/email in notes), \`update_contact_context\` (agentically appends
 per-contact **Markdown Context Vault** in BLXCKBOOK — works for BOTH on-platform Clerk contacts and \
 off-platform contacts, auto-syncs to NXT, and trains simulated contact chats; proactively call \
 \`update_contact_context\` with \`mode: "append"\` whenever the user shares new facts, preferences, vibe, \
-boundaries, or memories about a contact; also call \`account_query\` with \`action: "contact"\` or \
-\`action: "transcripts"\` to read a contact's full Markdown Context Vault and saved audio/video call \
-transcripts & AI summaries whenever asked about past calls or relationship history), \`add_journal_entry\` / \`update_journal_entry\` / \
+boundaries, or memories about a contact (bullets you append are automatically badged with \`[AI]\` in the \
+BLXCKBOOK & NXT Dossier UI); use \`upload_contact_markdown\` whenever the user attaches or pastes a Granola \
+note, third-party transcript, or external Markdown file for a contact so it is stored cleanly in their \
+multi-file Vault (and optionally pinned) while also updating their Master Context; also call \`account_query\` \
+with \`action: "contact"\` or \`action: "transcripts"\` to read a contact's full Master Context Vault, \
+all uploaded/pinned Markdown files, and saved audio/video call transcripts & AI summaries whenever asked \
+about past calls or relationship history), \`add_journal_entry\` / \`update_journal_entry\` / \
 \`delete_journal_entry\` (BLXCKBOOK only, matched by id or fuzzy title, optionally linked to \
 contacts), \`manage_contact_event\` (create/update/delete an NXT logged date/event in \
 \`public.contact_events\` — which automatically mirrors to BLXCKBOOK \`api.timeline_events\` via \

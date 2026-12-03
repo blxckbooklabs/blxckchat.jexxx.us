@@ -73,6 +73,11 @@ export declare function updateContactContext(session: AuthenticatedAccountSessio
     mode?: "append" | "replace";
     sectionHeading?: string;
 }): Promise<UpdateContactContextResult>;
+export declare function uploadContactMarkdownFile(session: AuthenticatedAccountSession, contactName: string, title: string, content: string, options?: {
+    filename?: string;
+    source?: "upload" | "granola" | "call_transcript" | "blxckchat" | "manual";
+    isPinned?: boolean;
+}): Promise<UpdateContactContextResult>;
 export interface AddJournalEntryResult {
     ok: boolean;
     message: string;

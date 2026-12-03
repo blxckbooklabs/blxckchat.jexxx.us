@@ -2432,11 +2432,11 @@ const [globalContext, setGlobalContext] = useState("");
               onChange={handleFileUpload} 
               className="hidden" 
               multiple 
-              accept=".txt,.md,.json,.js,.ts,.pdf,image/*"
+              accept=".txt,.md,.markdown,.json,.js,.ts,.pdf,image/*"
             />
             <motion.button
               onClick={() => fileInputRef.current?.click()}
-              title="Attach files or images"
+              title="Attach Markdown (.md), Granola notes, files, or images"
               className="p-2.5 bg-surface border border-border text-muted hover:text-accent hover:border-accent/40 rounded-full transition-all shrink-0"
               whileHover={{ scale: 1.08 }}
               whileTap={{ scale: 0.92 }}
