@@ -194,6 +194,22 @@ export async function executeAccountQuery(session, args) {
                 shared_card: shared,
             }, null, 2);
         }
+        case "vault": {
+            const { data: assets, error } = await nxtVault.client
+                .from("vault_assets")
+                .select("id, kind, title, visibility, created_at")
+                .eq("user_id", userId)
+                .order("created_at", { ascending: false })
+                .limit(limit);
+            if (error) {
+                return `Could not read Personal Vault: ${error.message}`;
+            }
+            if (!assets || assets.length === 0) {
+                return "Your Personal Vault is empty. Upload photos or reels in BLXCKBOOK Vault (https://dxsh.blxckbook.jexxx.us/#vault).";
+            }
+            const lines = assets.map((a) => `• [${String(a.kind).toUpperCase()}] ${String(a.title || "Untitled")} · ${String(a.visibility)} (${String(a.created_at).slice(0, 10)})`);
+            return `Personal Vault (${assets.length} items):\n${lines.join("\n")}`;
+        }
         case "export_preview": {
             const payload = {
                 exported_at: new Date().toISOString(),
