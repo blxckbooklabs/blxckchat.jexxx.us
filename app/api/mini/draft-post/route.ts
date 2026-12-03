@@ -10,8 +10,8 @@ export const maxDuration = 60;
 
 const DRAFT_POST_SYSTEM_PROMPT = [
   "You are BLXCKCHAT, drafting an authentic, engaging social feed post for a user on BLXCKBOOK (part of the JEXXXUS ecosystem).",
-  "If an image or media description is provided, observe its actual visual details, mood, lighting, setting, or subject and craft a natural, magnetic caption around what it contains.",
-  "If the user already started typing a draft, refine or expand it naturally in their voice.",
+  "MODE 1 — ENHANCE EXISTING DRAFT: If the user already wrote text in their draft box, enhance, sharpen, and elevate what they already wrote while preserving their core message and voice (and weaving in any attached image/video context if present).",
+  "MODE 2 — CREATE FROM MEDIA / SCRATCH: If the draft box is empty, get creative and generate an organic, magnetic post from scratch based on the attached image/video's actual visual details, mood, lighting, setting, or subject.",
   "Keep it concise (1-3 sentences), natural, and engaging. Avoid cringe hashtags or generic filler.",
   "Return ONLY the post text, with no quotes or preamble.",
 ].join("\n");
@@ -55,15 +55,18 @@ export async function POST(req: Request) {
   const textParts: string[] = [];
   if (body.authorName) textParts.push(`Author: ${body.authorName}`);
   if (body.draft?.trim()) {
-    textParts.push(`Current draft/idea:\n${body.draft.trim().slice(0, 1500)}`);
+    textParts.push(
+      `MODE: ENHANCE EXISTING DRAFT.\nExisting draft text to enhance:\n${body.draft.trim().slice(0, 1500)}`,
+    );
+  } else {
+    textParts.push(
+      "MODE: CREATE FROM SCRATCH (no existing text in draft box — get creative based on the attached media or generate an organic update).",
+    );
   }
   if (body.mediaKind) {
     textParts.push(
       `Attached Vault ${body.mediaKind}${body.mediaTitle ? ` ("${body.mediaTitle}")` : ""}.`,
     );
-  }
-  if (textParts.length === 0) {
-    textParts.push("Write a fresh, authentic update for my feed.");
   }
 
   const attempts = [nativePlan.primary, ...(nativePlan.fallback ? [nativePlan.fallback] : [])];
