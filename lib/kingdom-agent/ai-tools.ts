@@ -74,6 +74,7 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
           return await t.execute(args);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
+          console.error(`[Kingdom Tool] ${t.name} failed:`, msg);
           return `Error executing ${t.name}: ${msg}`;
         }
       },

@@ -117,7 +117,7 @@ export async function runKingdomAgent(
 ): Promise<RunKingdomAgentResult> {
   const sessionMod = await loadCliModule<{
     runWithAccountSession?: <T>(
-      result: { ok: true; session: AuthenticatedAccountSession },
+      resolver: () => Promise<{ ok: true; session: AuthenticatedAccountSession }>,
       fn: () => Promise<T>,
     ) => Promise<T>;
   }>("lib/account-data/session.js");
@@ -144,7 +144,7 @@ export async function runKingdomAgent(
 
   if (typeof sessionMod.runWithAccountSession === "function") {
     return sessionMod.runWithAccountSession(
-      { ok: true, session: input.session },
+      async () => ({ ok: true, session: input.session }),
       execute,
     );
   }
