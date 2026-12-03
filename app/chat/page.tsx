@@ -467,12 +467,22 @@ const [globalContext, setGlobalContext] = useState("");
 
     void (async () => {
       try {
+        const readSharedCookie = (): string => {
+          if (typeof document === "undefined") return "";
+          const m = document.cookie.match(/(?:^|;\s*)jexxxus_tts_voice=([^;]+)/);
+          return m ? decodeURIComponent(m[1]) : "";
+        };
+        const liveVoice =
+          readSharedCookie() ||
+          ttsVoice ||
+          (typeof window !== "undefined" ? localStorage.getItem("jexxxus.tts.voice") || "" : "") ||
+          "en-US-AriaNeural";
         const res = await fetch("/api/v1/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text: cleanText,
-            voice: ttsVoice || "en-US-AriaNeural",
+            voice: liveVoice,
             speed: 1,
           }),
         });
@@ -499,7 +509,7 @@ const [globalContext, setGlobalContext] = useState("");
         if (session === ttsSessionRef.current) fallbackBrowserSpeech();
       }
     })();
-  }, [speakingId, stopSpeaking, personas, invokingPersonaId, activeProject]);
+  }, [speakingId, stopSpeaking, personas, invokingPersonaId, activeProject, ttsVoice]);
 
   const handleProjectVoicePreview = useCallback((isInternalRestart = false) => {
     if (typeof window === "undefined" || !window.speechSynthesis) return;

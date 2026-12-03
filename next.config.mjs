@@ -25,7 +25,7 @@ const nextConfig = {
     ],
   },
 
-  serverExternalPackages: ["chalk", "blessed", "figlet", "gradient-string", "marked"],
+  serverExternalPackages: ["chalk", "blessed", "figlet", "gradient-string", "marked", "msedge-tts", "ws"],
   
   // Disable x-powered-by header for security
   poweredByHeader: false,
