@@ -43,6 +43,9 @@ export interface Message {
   attachments?: MessageAttachment[];
   versions?: MessageVersion[];
   currentVersionIndex?: number;
+  progressSteps?: Array<{ label: string; detail?: string }>;
+  startedAt?: number;
+  finishedAt?: number;
 }
 
 export interface PersonaPreset {

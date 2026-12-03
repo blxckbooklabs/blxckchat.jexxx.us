@@ -15,6 +15,11 @@ import type { AuthenticatedAccountSession } from "@/lib/kingdom-agent/types";
 import { repairKingdomToolCall } from "@/lib/kingdom-agent/repair-tool-call";
 import { stripSpicyCanon } from "@/lib/spicy-mode";
 
+export interface KingdomAgentProgressEvent {
+  label: string;
+  detail?: string;
+}
+
 export interface RunKingdomAgentInput {
   session: AuthenticatedAccountSession;
   messages: IncomingChatMessage[];
@@ -26,6 +31,7 @@ export interface RunKingdomAgentInput {
   globalInstructions?: string;
   /** Mini embed — tighter step budget and instant response stream. */
   surface?: "web" | "mini";
+  onProgress?: (event: KingdomAgentProgressEvent) => void;
 }
 
 export interface RunKingdomAgentResult {
@@ -101,6 +107,25 @@ async function createKingdomToolLoopAgent(input: RunKingdomAgentInput) {
     maxRetries: providerName.toLowerCase().includes("gemini") ? 0 : 1,
     stopWhen: stepCountIs(isMini ? 4 : 8),
     experimental_repairToolCall: repairKingdomToolCall,
+    onStepFinish: (step) => {
+      if (!input.onProgress) return;
+      const toolCalls = (step as { toolCalls?: Array<{ toolName?: string }> }).toolCalls ?? [];
+      if (toolCalls.length > 0) {
+        for (const tc of toolCalls) {
+          const name = (tc.toolName || "tool").replace(/_/g, " ");
+          input.onProgress({
+            label: `Used ${name}`,
+            detail: `${providerName} · ${selectedModel}`,
+          });
+        }
+      } else {
+        const reasoning = (step as { reasoningText?: string }).reasoningText;
+        input.onProgress({
+          label: reasoning ? "Synthesizing reasoning" : "Formulating response",
+          detail: reasoning ? reasoning.slice(0, 120) : `${providerName} · ${selectedModel}`,
+        });
+      }
+    },
   });
 
   return {
@@ -193,17 +218,66 @@ export async function runKingdomAgentStreamResponse(
   input: RunKingdomAgentInput,
   headers: Record<string, string> = {},
 ): Promise<Response> {
-  const result = await runKingdomAgent(input);
-  const streamBody =
-    input.surface === "mini"
-      ? buildKingdomAgentInstantStream(result.text)
-      : buildKingdomAgentTypewriterStream(result.text);
+  if (input.surface === "mini") {
+    const result = await runKingdomAgent(input);
+    const streamBody = buildKingdomAgentInstantStream(result.text);
+    return new Response(streamBody, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Provider": result.provider,
+        "X-Model": result.model,
+        "X-BLXCKCHAT-Agent": "kingdom",
+        ...headers,
+      },
+    });
+  }
+
+  const encoder = new TextEncoder();
+  const streamBody = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const emitProgress = (event: KingdomAgentProgressEvent) => {
+        try {
+          controller.enqueue(
+            encoder.encode(`\x1e${JSON.stringify({ type: "progress", ...event })}\n`),
+          );
+        } catch {
+          /* ignore */
+        }
+      };
+
+      emitProgress({
+        label: `Computing with ${input.provider}${input.model ? ` (${input.model})` : ""}`,
+      });
+
+      try {
+        const result = await runKingdomAgent({
+          ...input,
+          onProgress: emitProgress,
+        });
+        const body = result.text.trim() || "♡ Task complete.";
+        let cursor = 0;
+        while (cursor < body.length) {
+          const next = Math.min(cursor + TYPEWRITER_CHUNK, body.length);
+          controller.enqueue(encoder.encode(body.slice(cursor, next)));
+          cursor = next;
+          if (cursor < body.length) {
+            await new Promise((resolve) => setTimeout(resolve, TYPEWRITER_DELAY_MS));
+          }
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Agent stream failed";
+        controller.enqueue(encoder.encode(`💕 Oops: ${msg}`));
+      } finally {
+        controller.close();
+      }
+    },
+  });
 
   return new Response(streamBody, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "X-Provider": result.provider,
-      "X-Model": result.model,
+      "X-Provider": input.provider,
+      "X-Model": input.model || "",
       "X-BLXCKCHAT-Agent": "kingdom",
       ...headers,
     },

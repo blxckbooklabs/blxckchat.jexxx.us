@@ -1220,6 +1220,8 @@ const [globalContext, setGlobalContext] = useState("");
           sender: "other",
           timestamp: new Date(),
           isStreaming: true,
+          startedAt: Date.now(),
+          progressSteps: [],
         },
       ]);
     } else {
@@ -1322,15 +1324,33 @@ const [globalContext, setGlobalContext] = useState("");
           ),
         );
       } else {
-        responseText = await consumeTextStream(response, (partial) => {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === aiMessageId
-                ? { ...m, text: partial, isStreaming: true }
-                : m,
-            ),
-          );
-        });
+        responseText = await consumeTextStream(
+          response,
+          (partial) => {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === aiMessageId
+                  ? { ...m, text: partial, isStreaming: true }
+                  : m,
+              ),
+            );
+          },
+          (progressEvent) => {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === aiMessageId
+                  ? {
+                      ...m,
+                      progressSteps: [
+                        ...(m.progressSteps ?? []),
+                        progressEvent,
+                      ],
+                    }
+                  : m,
+              ),
+            );
+          },
+        );
       }
 
       const modelUsed =
@@ -2334,12 +2354,45 @@ const [globalContext, setGlobalContext] = useState("");
                         )}
                       </div>
                     )}
-                    {message.isStreaming && !message.text && (
-                      <span className="inline-flex ml-1">
-                        <span className="animate-bounce">♡</span>
-                        <span className="animate-bounce" style={{ animationDelay: "0.1s" }}>💦</span>
-                      </span>
-                    )}
+                    {(message.isStreaming && !message.text) ||
+                    (message.progressSteps && message.progressSteps.length > 0) ? (
+                      <div className="mb-2.5 rounded-xl border border-border/60 bg-background/40 px-3 py-2 text-xs space-y-1.5">
+                        <div className="flex items-center gap-2 text-muted font-medium">
+                          {message.isStreaming && !message.text ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-accent shrink-0" />
+                          ) : (
+                            <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
+                          )}
+                          <span>
+                            {message.isStreaming && !message.text
+                              ? `Working for ${Math.max(1, Math.round((Date.now() - (message.startedAt ?? Date.now())) / 1000))}s`
+                              : `Computed in ${Math.max(1, Math.round(((message.finishedAt ?? Date.now()) - (message.startedAt ?? Date.now())) / 1000))}s`}
+                          </span>
+                        </div>
+                        {message.progressSteps && message.progressSteps.length > 0 && (
+                          <div className="space-y-1 pl-1 border-l border-accent/30 ml-1.5">
+                            {message.progressSteps.map((step, idx) => (
+                              <div
+                                key={`${step.label}-${idx}`}
+                                className="flex items-start gap-2 pl-2 text-[11px] text-muted"
+                              >
+                                <Globe className="w-3 h-3 mt-0.5 text-accent/80 shrink-0" />
+                                <div className="min-w-0">
+                                  <span className="text-foreground/90 font-medium">
+                                    {step.label}
+                                  </span>
+                                  {step.detail && (
+                                    <span className="ml-1.5 text-muted/80 truncate">
+                                      {step.detail}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : null}
                     <div className="flex items-center gap-2 mt-2">
                       {message.sender === "user" ? (
                         <Heart className="w-3 h-3 opacity-70" />
