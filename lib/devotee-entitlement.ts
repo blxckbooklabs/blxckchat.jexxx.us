@@ -9,6 +9,10 @@ export type JexxxusPlan = "free" | "devotee";
 
 export const DEVOTEE_PRICE_USD = 27;
 
+const DEVOTEE_BETA_TESTER_USER_IDS = new Set([
+  "user_3MtguWd5QBmJmlfMrlXFsfiwptn",
+]);
+
 const GRANDFATHERED_PLANS = new Set([
   "devotee",
   "mistress",
@@ -96,6 +100,7 @@ export async function resolveUserPlan(userId: string): Promise<JexxxusPlan> {
   if (
     userId === XDMIN_CLERK_USER_ID ||
     isSuperAdminClerkUser(userId) ||
+    DEVOTEE_BETA_TESTER_USER_IDS.has(userId) ||
     isEarlyAccessOpen()
   ) {
     return "devotee";
