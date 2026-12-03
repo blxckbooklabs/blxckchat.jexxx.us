@@ -316,19 +316,82 @@ const [globalContext, setGlobalContext] = useState("");
     setSpeakingId(null);
   }, []);
 
-  // Sync universal JEXXXUS TTS voice from Clerk unsafeMetadata + localStorage
+  // Sync universal JEXXXUS TTS voice across .jexxx.us cookie, localStorage, BroadcastChannel, and Clerk
   useEffect(() => {
-    const clerkMeta = (clerkUser as { unsafeMetadata?: Record<string, unknown> } | null | undefined)?.unsafeMetadata;
-    const fromClerk = typeof clerkMeta?.ttsVoice === "string" ? clerkMeta.ttsVoice : "";
-    const fromLocal = typeof window !== "undefined" ? localStorage.getItem("jexxxus.tts.voice") || "" : "";
-    const resolved = fromClerk || fromLocal || "en-US-AriaNeural";
-    setTtsVoice(resolved);
+    const readSharedCookie = (): string => {
+      if (typeof document === "undefined") return "";
+      const m = document.cookie.match(/(?:^|;\s*)jexxxus_tts_voice=([^;]+)/);
+      return m ? decodeURIComponent(m[1]) : "";
+    };
+    const syncVoice = () => {
+      const fromCookie = readSharedCookie();
+      const clerkMeta = (clerkUser as { unsafeMetadata?: Record<string, unknown> } | null | undefined)?.unsafeMetadata;
+      const fromClerk = typeof clerkMeta?.ttsVoice === "string" ? clerkMeta.ttsVoice : "";
+      const fromLocal = typeof window !== "undefined" ? localStorage.getItem("jexxxus.tts.voice") || "" : "";
+      const resolved = fromCookie || fromLocal || fromClerk || "en-US-AriaNeural";
+      setTtsVoice(resolved);
+    };
+
+    syncVoice();
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "jexxxus.tts.voice" && e.newValue) setTtsVoice(e.newValue);
+    };
+    const onFocus = () => syncVoice();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") syncVoice();
+    };
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel("jexxxus-tts-voice");
+      bc.onmessage = (ev) => {
+        if (typeof ev.data?.voice === "string") setTtsVoice(ev.data.voice);
+      };
+    } catch {
+      /* ignore */
+    }
+
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      bc?.close();
+    };
   }, [clerkUser]);
 
   const handleSelectTtsVoice = useCallback((nextVoice: string) => {
     setTtsVoice(nextVoice);
     try {
       localStorage.setItem("jexxxus.tts.voice", nextVoice);
+    } catch {
+      /* ignore */
+    }
+    try {
+      const host = window.location.hostname;
+      const domainPart = host === "jexxx.us" || host.endsWith(".jexxx.us") ? "; domain=.jexxx.us" : "";
+      document.cookie = `jexxxus_tts_voice=${encodeURIComponent(nextVoice)}; path=/; max-age=31536000; SameSite=Lax${domainPart}`;
+    } catch {
+      /* ignore */
+    }
+    try {
+      const bc = new BroadcastChannel("jexxxus-tts-voice");
+      bc.postMessage({ voice: nextVoice });
+      bc.close();
+    } catch {
+      /* ignore */
+    }
+    try {
+      const msg = { type: "JEXXXUS_TTS_VOICE_SYNC", voice: nextVoice };
+      document.querySelectorAll("iframe").forEach((frame) => {
+        try {
+          frame.contentWindow?.postMessage(msg, "*");
+        } catch {
+          /* ignore */
+        }
+      });
     } catch {
       /* ignore */
     }
