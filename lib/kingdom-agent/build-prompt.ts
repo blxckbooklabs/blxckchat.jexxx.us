@@ -127,8 +127,8 @@ export async function buildKingdomSystemPrompt(
     session.creds.username?.trim() ||
     "";
   const addressRule = clerkFirstName
-    ? `## User addressing rule\nAddress the signed-in user naturally by their name ("${clerkFirstName}") when greeting or speaking to them. NEVER call the user "Prophet".`
-    : `## User addressing rule\nAddress the signed-in user naturally by their Clerk profile name if present — NEVER call the user "Prophet".`;
+    ? `## User addressing rule\nAddress the signed-in user naturally by their Clerk name ("${clerkFirstName}") or whatever name they ask you to use. NEVER call the user "Architect", "Prophet", or forced titles.`
+    : `## User addressing rule\nAddress the signed-in user naturally by their Clerk profile name if present (or whatever name they ask you to use) — NEVER call the user "Architect", "Prophet", or forced titles.`;
   prompt = `${prompt}\n\n${operatorContext}\n\n${addressRule}`;
 
   if (vaultPrimary || isMini) return prompt;
