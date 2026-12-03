@@ -195,15 +195,87 @@ export async function executeAccountQuery(session, args) {
             if (!contact) {
                 return `No BLXCKBOOK contact matching "${contactName}".`;
             }
+            // Also include recent call transcripts & AI summaries from public.contact_call_transcripts
+            let callTranscriptSection = "";
+            try {
+                const { data: callRows } = await nxtVault.client
+                    .from("contact_call_transcripts")
+                    .select("call_type, started_at, duration_sec, word_count, ai_summary, transcript")
+                    .eq("user_id", userId)
+                    .eq("contact_id", contact.id)
+                    .order("started_at", { ascending: false })
+                    .limit(5);
+                if (callRows && callRows.length > 0) {
+                    const formattedCalls = callRows.map((c) => {
+                        const when = typeof c.started_at === "string" ? c.started_at.slice(0, 16).replace("T", " ") : "?";
+                        const type = c.call_type === "audio" ? "Audio" : "Video";
+                        const summary = typeof c.ai_summary === "string" && c.ai_summary.trim()
+                            ? `\n  AI Summary: ${c.ai_summary.trim().slice(0, 600)}`
+                            : `\n  Transcript excerpt: ${truncateNotes(String(c.transcript ?? ""), 350)}`;
+                        return `• ${when} (${type} call, ${c.word_count ?? 0} words)${summary}`;
+                    });
+                    callTranscriptSection = `\n\nRecent Call Transcripts (${callRows.length}):\n${formattedCalls.join("\n")}`;
+                }
+            }
+            catch {
+                /* table optional until migration applied */
+            }
+            const vaultMd = (contact.notes ?? "").trim();
+            const vaultText = vaultMd
+                ? vaultMd.length > 6000
+                    ? `${vaultMd.slice(0, 6000)}…`
+                    : vaultMd
+                : "(empty)";
             return [
                 `Contact: ${contact.name}`,
                 `Status: ${contact.relationshipStatus ?? "unset"}`,
                 `Phone: ${contact.phone ?? "(none)"}`,
                 `Email: ${contact.email ?? "(none)"}`,
                 `Tags: ${contact.tags.length ? contact.tags.join(", ") : "(none)"}`,
-                `Notes: ${truncateNotes(contact.notes) || "(empty)"}`,
                 `Last active: ${contact.lastActive}`,
+                `Open in BLXCKBOOK: https://dxsh.blxckbook.jexxx.us/#contacts/${contact.id}`,
+                `Markdown Context Vault:\n${vaultText}${callTranscriptSection}`,
             ].join("\n");
+        }
+        case "transcripts": {
+            let contactIdFilter = null;
+            if (contactName) {
+                const contacts = await fetchBlxckbookContacts(bbVault.client, userId, { limit: 100 });
+                const matched = fuzzyMatchContact(contacts, contactName);
+                if (!matched) {
+                    return `No BLXCKBOOK contact matching "${contactName}" for call transcript lookup.`;
+                }
+                contactIdFilter = matched.id;
+            }
+            let q = nxtVault.client
+                .from("contact_call_transcripts")
+                .select("*")
+                .eq("user_id", userId)
+                .order("started_at", { ascending: false })
+                .limit(Math.min(limit, 15));
+            if (contactIdFilter) {
+                q = q.eq("contact_id", contactIdFilter);
+            }
+            const { data: rows, error } = await q;
+            if (error) {
+                return `Could not load call transcripts: ${error.message}`;
+            }
+            if (!rows || rows.length === 0) {
+                return contactName
+                    ? `No saved call transcripts found for "${contactName}".`
+                    : "No saved call transcripts in your vault yet.";
+            }
+            const formatted = rows.map((r) => {
+                const when = typeof r.started_at === "string" ? r.started_at.slice(0, 16).replace("T", " ") : "?";
+                const who = typeof r.contact_name === "string" ? r.contact_name : "Contact";
+                const type = r.call_type === "audio" ? "Audio" : "Video";
+                const summary = typeof r.ai_summary === "string" && r.ai_summary.trim()
+                    ? `AI Summary:\n${r.ai_summary.trim()}`
+                    : "AI Summary: (not generated yet)";
+                const body = truncateNotes(String(r.transcript ?? ""), 1400);
+                return `### ${who} — ${type} Call (${when}, ${r.word_count ?? 0} words)\n${summary}\n\nTranscript:\n${body}`;
+            });
+            return `Call Transcripts (${rows.length}):\n\n${formatted.join("\n\n---\n\n")}`;
         }
         case "journal": {
             const entries = await fetchBlxckbookJournal(bbVault.client, userId, contactName, limit);

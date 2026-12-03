@@ -4,6 +4,7 @@ const ACTIONS = [
     "summary",
     "contacts",
     "contact",
+    "transcripts",
     "journal",
     "timeline",
     "events",
@@ -28,7 +29,8 @@ export const accountQueryTool = {
         "JEXXXUS super-admins may pass asUserId to read another Clerk user's rows (requires SUPABASE_KEY). " +
         "action=summary — counts and recent contacts. " +
         "action=contacts — list BLXCKBOOK connections (optional relationshipStatus filter). " +
-        "action=contact — one person by contactName (BLXCKBOOK or NXT via target). " +
+        "action=contact — one person by contactName (includes full Markdown Context Vault + recent call transcripts). " +
+        "action=transcripts — saved audio/video call transcripts & AI summaries (optional contactName). " +
         "action=journal — journal entries (optional contactName). " +
         "action=timeline — BLXCKBOOK activity trail (optional contactName). " +
         "action=profiles — NXT relationship profiles. " +

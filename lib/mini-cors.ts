@@ -3,6 +3,8 @@ const ALLOWED_ORIGINS = new Set([
   'https://blxckchat.jexxx.us',
   'https://blxckbook.jexxx.us',
   'https://dxsh.blxckbook.jexxx.us',
+  'https://nxt.jexxx.us',
+  'https://dxsh.nxt.jexxx.us',
 ]);
 
 export function miniCorsHeaders(origin: string | null) {

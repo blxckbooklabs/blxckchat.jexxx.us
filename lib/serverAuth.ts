@@ -11,6 +11,8 @@ export const CLERK_AUTHORIZED_PARTIES = [
   'https://mini.blxckchat.jexxx.us',
   'https://blxckbook.jexxx.us',
   'https://dxsh.blxckbook.jexxx.us',
+  'https://nxt.jexxx.us',
+  'https://dxsh.nxt.jexxx.us',
   'http://localhost:3000',
   'http://localhost:5173',
   'http://127.0.0.1:3000',
