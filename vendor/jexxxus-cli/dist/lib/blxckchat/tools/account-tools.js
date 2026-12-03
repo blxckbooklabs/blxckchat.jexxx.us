@@ -11,6 +11,8 @@ const ACTIONS = [
     "profiles",
     "playlists",
     "playlist",
+    "self_card",
+    "shared_card",
     "export_preview",
 ];
 function resolveAction(raw) {
@@ -37,6 +39,8 @@ export const accountQueryTool = {
         "action=events — NXT logged dates/events (optional contactName). " +
         "action=playlists — JEXXXUS | TV custom playlists (private + public owned by user). " +
         "action=playlist — videos in one playlist (requires playlistName). " +
+        "action=self_card — the signed-in user's own Personal BLXCKBOOK Card (full owner view). " +
+        "action=shared_card — another linked member's Personal BLXCKBOOK Card (requires contactName; returns ONLY fields they explicitly granted to you). " +
         "action=export_preview — full JSON export shape (same as dashboard downloads). " +
         "Never fabricate names or events — only report tool output.",
     parameters: {

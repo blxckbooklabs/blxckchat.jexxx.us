@@ -1,6 +1,6 @@
 import type { AuthenticatedAccountSession } from "./session.js";
 import type { DashboardTarget } from "../supabase.js";
-export type AccountQueryAction = "summary" | "contacts" | "contact" | "transcripts" | "journal" | "timeline" | "events" | "profiles" | "playlists" | "playlist" | "export_preview";
+export type AccountQueryAction = "summary" | "contacts" | "contact" | "transcripts" | "journal" | "timeline" | "events" | "profiles" | "playlists" | "playlist" | "self_card" | "shared_card" | "export_preview";
 export type AccountQueryTarget = DashboardTarget | "auto";
 export interface AccountQueryArgs {
     action: AccountQueryAction;

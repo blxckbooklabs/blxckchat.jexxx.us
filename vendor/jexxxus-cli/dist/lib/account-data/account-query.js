@@ -145,6 +145,55 @@ export async function executeAccountQuery(session, args) {
             const summary = await fetchAccountSummary(session, asUserId);
             return JSON.stringify(summary, null, 2);
         }
+        case "self_card": {
+            const { data: card, error } = await nxtVault.client
+                .from("self_cards")
+                .select("*")
+                .eq("user_id", userId)
+                .maybeSingle();
+            if (error) {
+                return `Could not read your Self-Contact Card: ${error.message}`;
+            }
+            if (!card) {
+                return "You haven't created your Personal BLXCKBOOK Card yet. Open My Profile in BLXCKBOOK (https://dxsh.blxckbook.jexxx.us/#profile) or NXT (https://dxsh.nxt.jexxx.us/profile) to set it up.";
+            }
+            const { data: grantRows } = await nxtVault.client
+                .from("self_card_field_grants")
+                .select("recipient_user_id, field_key")
+                .eq("owner_user_id", userId)
+                .is("revoked_at", null);
+            return JSON.stringify({
+                self_card: card,
+                active_grants_count: grantRows?.length ?? 0,
+            }, null, 2);
+        }
+        case "shared_card": {
+            if (!contactName) {
+                return "Error: contactName is required for action=shared_card.";
+            }
+            const contacts = await fetchBlxckbookContacts(bbVault.client, userId, {
+                limit: 100,
+            });
+            const contact = fuzzyMatchContact(contacts, contactName);
+            if (!contact) {
+                return `No BLXCKBOOK contact matching "${contactName}".`;
+            }
+            if (!contact.linkedEcosystemId) {
+                return `${contact.name} is an off-platform contact (no JEXXXUS Self-Contact Card).`;
+            }
+            const { data: shared, error } = await nxtVault.client.rpc("get_shared_self_card", { p_owner_user_id: contact.linkedEcosystemId });
+            if (error) {
+                return `Could not load ${contact.name}'s shared card: ${error.message}`;
+            }
+            if (!shared) {
+                return `${contact.name} has not created a Personal BLXCKBOOK Card yet.`;
+            }
+            return JSON.stringify({
+                contact: contact.name,
+                privacy_note: "ONLY fields explicitly granted to you by this user are returned below. Never infer or reveal ungranted fields.",
+                shared_card: shared,
+            }, null, 2);
+        }
         case "export_preview": {
             const payload = {
                 exported_at: new Date().toISOString(),
