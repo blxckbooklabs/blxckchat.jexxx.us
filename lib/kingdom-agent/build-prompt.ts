@@ -122,7 +122,14 @@ export async function buildKingdomSystemPrompt(
   if (deterministicDelete?.text) prompt = `${prompt}\n\n${deterministicDelete.text}`;
 
   const operatorContext = await buildOperatorIdentityContextWeb(session);
-  prompt = `${prompt}\n\n${operatorContext}`;
+  const clerkFirstName =
+    session.creds.fullName?.trim().split(/\s+/)[0] ||
+    session.creds.username?.trim() ||
+    "";
+  const addressRule = clerkFirstName
+    ? `## User addressing rule\nAddress the signed-in user naturally by their name ("${clerkFirstName}") when greeting or speaking to them. NEVER call the user "Prophet".`
+    : `## User addressing rule\nAddress the signed-in user naturally by their Clerk profile name if present — NEVER call the user "Prophet".`;
+  prompt = `${prompt}\n\n${operatorContext}\n\n${addressRule}`;
 
   if (vaultPrimary || isMini) return prompt;
   return appendDocContext(prompt, userPrompt);

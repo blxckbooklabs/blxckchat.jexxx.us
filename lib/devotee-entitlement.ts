@@ -77,10 +77,14 @@ export function nativeKeyPresence(): {
   return { xai, venice, any: xai || venice };
 }
 
-/** Early access: landing copy says every tier is free until billing launches. */
+/**
+ * Strict Devotee gating by default so Free Forever users never consume
+ * platform-native xAI / Venice inference credits. Only unlocks early access
+ * when JEXXXUS_EARLY_ACCESS="true" is explicitly set in environment variables.
+ */
 function isEarlyAccessOpen(): boolean {
-  const raw = (process.env.JEXXXUS_EARLY_ACCESS ?? "true").trim().toLowerCase();
-  return raw !== "false" && raw !== "0" && raw !== "off";
+  const raw = (process.env.JEXXXUS_EARLY_ACCESS ?? "false").trim().toLowerCase();
+  return raw === "true" || raw === "1" || raw === "on";
 }
 
 /**
