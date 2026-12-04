@@ -465,7 +465,7 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
 
   tools.connect_from_feed_or_create_contact = tool({
     description:
-      "Create a new private internal connection OR connect with a JEXXXUS member (sending a connection notification) and save Vault context notes for them.",
+      "Create a new private contact OR send a connection request to a JEXXXUS member (they must accept before you are connected), and save Vault context notes for them.",
     inputSchema: permissiveObjectSchema({
       type: "object",
       properties: {
@@ -486,6 +486,21 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
         if (!name) return "Error: name is required.";
         const linkedId = args.linkedEcosystemId ? String(args.linkedEcosystemId).trim() : null;
         const admin = getSupabaseAdmin();
+        // Linking to a JEXXXUS member is a request they must accept, never an immediate link.
+        if (linkedId) {
+          if (linkedId === s.userId) return "Error: you cannot send a connection request to yourself.";
+          const { error: reqErr } = await admin.from("connection_requests").insert({
+            requester_user_id: s.userId,
+            recipient_user_id: linkedId,
+            status: "pending",
+          });
+          if (reqErr && reqErr.code !== "23505") return `Error sending request: ${reqErr.message}`;
+          return JSON.stringify({
+            ok: true,
+            requestSent: true,
+            note: reqErr ? "A request to this person is already pending." : "Request sent. You connect once they accept.",
+          });
+        }
         const { data, error } = await admin
           .schema("api")
           .from("contacts")
@@ -502,15 +517,6 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
           .select("id, name, linked_ecosystem_id")
           .single();
         if (error) return `Error creating contact: ${error.message}`;
-        if (linkedId) {
-          await admin.from("contact_notifications").insert({
-            recipient_user_id: linkedId,
-            actor_user_id: s.userId,
-            actor_name: s.displayName || "Someone on JEXXXUS",
-            actor_avatar_url: s.avatarUrl || null,
-            kind: "contact_added",
-          });
-        }
         return JSON.stringify({ ok: true, contact: data });
       } catch (err) {
         return `Error creating contact: ${err instanceof Error ? err.message : String(err)}`;
