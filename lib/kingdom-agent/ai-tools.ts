@@ -304,11 +304,12 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
 
   tools.list_feed_posts = tool({
     description:
-      "Pull up recent posts from the BLXCKBOOK Feed (For You public posts and Connections posts), optionally filtered by author name or userId, returning post IDs, bodies, and direct links.",
+      "Pull up recent posts from the BLXCKBOOK Feed (For You public posts, Connections posts, or user's archived posts), optionally filtered by author name, returning post IDs, bodies, likeCount, saveCount, viewCount, archived_at, and direct links.",
     inputSchema: permissiveObjectSchema({
       type: "object",
       properties: {
         authorName: { type: "string", description: "Optional author display name filter." },
+        includeArchived: { type: "boolean", description: "Include the user's archived posts (default false)." },
         limit: { type: "number", description: "Max posts to return (default 10)." },
       },
     }) as never,
@@ -318,22 +319,29 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
         const userId = (session as { userId?: string } | null)?.userId;
         if (!userId) return "Error: User must be signed in.";
         const admin = getSupabaseAdmin();
+        const includeArchived = Boolean(args.includeArchived);
         const limit = Math.min(25, Math.max(1, Number(args.limit) || 10));
         const { data: posts, error } = await admin
           .from("profile_posts")
-          .select("id, user_id, body, visibility, media_kind, created_at")
+          .select("id, user_id, body, visibility, media_kind, media_storage_path, archived_at, created_at")
           .order("created_at", { ascending: false })
-          .limit(40);
+          .limit(50);
         if (error) return `Error listing feed posts: ${error.message}`;
-        const list = (posts ?? []) as Array<{
+        const list = ((posts ?? []) as Array<{
           id: string;
           user_id: string;
           body: string;
           visibility: string;
           media_kind: string | null;
+          media_storage_path: string | null;
+          archived_at: string | null;
           created_at: string;
-        }>;
+        }>).filter((p) => {
+          if (p.archived_at) return includeArchived && p.user_id === userId;
+          return true;
+        });
         const authorIds = Array.from(new Set(list.map((p) => p.user_id)));
+        const postIds = list.map((p) => p.id);
         const nameMap = new Map<string, string>();
         if (authorIds.length > 0) {
           const { data: cards } = await admin
@@ -344,11 +352,33 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
             if (c.display_name) nameMap.set(c.user_id, c.display_name);
           }
         }
+        const likeCounts: Record<string, number> = {};
+        const saveCounts: Record<string, number> = {};
+        const viewCounts: Record<string, number> = {};
+        if (postIds.length > 0) {
+          const [likesRes, savesRes, viewsRes] = await Promise.all([
+            admin.from("feed_post_likes").select("post_id").in("post_id", postIds),
+            admin.from("feed_post_saves").select("post_id").in("post_id", postIds),
+            admin.from("feed_post_views").select("post_id").in("post_id", postIds),
+          ]);
+          for (const r of (likesRes.data ?? []) as Array<{ post_id: string }>) {
+            likeCounts[r.post_id] = (likeCounts[r.post_id] ?? 0) + 1;
+          }
+          for (const r of (savesRes.data ?? []) as Array<{ post_id: string }>) {
+            saveCounts[r.post_id] = (saveCounts[r.post_id] ?? 0) + 1;
+          }
+          for (const r of (viewsRes.data ?? []) as Array<{ post_id: string }>) {
+            viewCounts[r.post_id] = (viewCounts[r.post_id] ?? 0) + 1;
+          }
+        }
         const filterQ = String(args.authorName || "").trim().toLowerCase();
         const enriched = list
           .map((p) => ({
             ...p,
             authorName: nameMap.get(p.user_id) || "JEXXXUS Member",
+            likeCount: likeCounts[p.id] ?? 0,
+            saveCount: saveCounts[p.id] ?? 0,
+            viewCount: viewCounts[p.id] ?? 0,
             url: `https://dxsh.blxckbook.jexxx.us/#feed`,
           }))
           .filter((p) =>
@@ -483,6 +513,306 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
         return JSON.stringify({ ok: true, contact: data });
       } catch (err) {
         return `Error creating contact: ${err instanceof Error ? err.message : String(err)}`;
+      }
+    },
+  });
+
+  tools.get_contact_message_history = tool({
+    description:
+      "Pull message history with any BLXCKBOOK contact — both official Clerk-linked users (chat_messages) and simulated / AI persona conversations (simulated_chat_messages). Filter by contactName, contactId, or roomId.",
+    inputSchema: permissiveObjectSchema({
+      type: "object",
+      properties: {
+        contactName: { type: "string", description: "Contact or persona display name to search for." },
+        contactId: { type: "string", description: "Optional BLXCKBOOK contact UUID." },
+        roomId: { type: "string", description: "Optional chat_rooms UUID." },
+        limit: { type: "number", description: "Max messages to return per thread (default 40)." },
+      },
+    }) as never,
+    execute: async (args: Record<string, unknown>) => {
+      try {
+        const session = await resolveWebAccountSession();
+        const s = session as { userId?: string } | null;
+        if (!s?.userId) return "Error: User must be signed in.";
+        const admin = getSupabaseAdmin();
+        const limit = Math.min(80, Math.max(1, Number(args.limit) || 40));
+        const contactNameQ = String(args.contactName || "").trim();
+        const contactIdQ = String(args.contactId || "").trim();
+        const roomIdQ = String(args.roomId || "").trim();
+
+        const { data: contactsData } = await admin
+          .schema("api")
+          .from("contacts")
+          .select("id, name, linked_ecosystem_id")
+          .eq("user_id", s.userId);
+        const allContacts = (contactsData ?? []) as Array<{
+          id: string;
+          name: string;
+          linked_ecosystem_id: string | null;
+        }>;
+        const matchedContacts = allContacts.filter((c) => {
+          if (contactIdQ && c.id === contactIdQ) return true;
+          if (contactNameQ && c.name.toLowerCase().includes(contactNameQ.toLowerCase())) return true;
+          return !contactIdQ && !contactNameQ;
+        });
+
+        // 1) Real Clerk-linked rooms
+        const { data: myMemberships } = await admin
+          .from("chat_room_members")
+          .select("room_id")
+          .eq("user_id", s.userId);
+        const myRoomIds = ((myMemberships ?? []) as Array<{ room_id: string }>).map(
+          (m) => m.room_id,
+        );
+        let targetRoomIds = roomIdQ ? [roomIdQ] : myRoomIds;
+
+        if (!roomIdQ && myRoomIds.length > 0 && (contactNameQ || contactIdQ)) {
+          const ecoIds = new Set(
+            matchedContacts
+              .map((c) => c.linked_ecosystem_id)
+              .filter((x): x is string => Boolean(x)),
+          );
+          const { data: peerMembers } = await admin
+            .from("chat_room_members")
+            .select("room_id, user_id, display_name")
+            .in("room_id", myRoomIds)
+            .neq("user_id", s.userId);
+          targetRoomIds = Array.from(
+            new Set(
+              ((peerMembers ?? []) as Array<{ room_id: string; user_id: string; display_name: string | null }>)
+                .filter(
+                  (m) =>
+                    ecoIds.has(m.user_id) ||
+                    (contactNameQ &&
+                      (m.display_name || "")
+                        .toLowerCase()
+                        .includes(contactNameQ.toLowerCase())),
+                )
+                .map((m) => m.room_id),
+            ),
+          );
+        }
+
+        let realMessages: Array<Record<string, unknown>> = [];
+        if (targetRoomIds.length > 0) {
+          const { data: msgs } = await admin
+            .from("chat_messages")
+            .select("id, room_id, sender_id, sender_name, body, created_at")
+            .in("room_id", targetRoomIds.slice(0, 10))
+            .order("created_at", { ascending: false })
+            .limit(limit);
+          realMessages = ((msgs ?? []) as Array<Record<string, unknown>>).reverse();
+        }
+
+        // 2) Simulated / AI Persona messages
+        let simQuery = admin
+          .from("simulated_chat_messages")
+          .select("id, contact_id, contact_name, role, content, created_at")
+          .eq("user_id", s.userId)
+          .order("created_at", { ascending: false })
+          .limit(limit);
+        if (contactIdQ) {
+          simQuery = simQuery.eq("contact_id", contactIdQ);
+        } else if (contactNameQ) {
+          simQuery = simQuery.ilike("contact_name", `%${contactNameQ}%`);
+        }
+        const { data: simRows } = await simQuery;
+        const simulatedMessages = ((simRows ?? []) as Array<Record<string, unknown>>).reverse();
+
+        return JSON.stringify({
+          matchedContacts,
+          realMessages,
+          simulatedMessages,
+        });
+      } catch (err) {
+        return `Error pulling message history: ${err instanceof Error ? err.message : String(err)}`;
+      }
+    },
+  });
+
+  tools.get_vault_asset_details = tool({
+    description:
+      "Search BLXCKBOOK Vault assets (photos/videos) by title or ID, return their metadata/context, and check whether and where they have been shared on the Feed (profile_posts) or in messages (real & simulated, including recipients).",
+    inputSchema: permissiveObjectSchema({
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Asset title/name to search for (case-insensitive)." },
+        assetId: { type: "string", description: "Optional vault_assets UUID." },
+      },
+    }) as never,
+    execute: async (args: Record<string, unknown>) => {
+      try {
+        const session = await resolveWebAccountSession();
+        const s = session as { userId?: string } | null;
+        if (!s?.userId) return "Error: User must be signed in.";
+        const admin = getSupabaseAdmin();
+        const titleQ = String(args.title || "").trim();
+        const assetIdQ = String(args.assetId || "").trim();
+
+        let query = admin
+          .from("vault_assets")
+          .select("id, kind, title, caption, storage_path, visibility, created_at")
+          .eq("user_id", s.userId)
+          .order("created_at", { ascending: false })
+          .limit(20);
+        if (assetIdQ) query = query.eq("id", assetIdQ);
+        else if (titleQ) query = query.ilike("title", `%${titleQ}%`);
+
+        const { data: assets, error } = await query;
+        if (error) return `Error querying vault_assets: ${error.message}`;
+        const assetList = (assets ?? []) as Array<{
+          id: string;
+          kind: string;
+          title: string;
+          caption: string | null;
+          storage_path: string;
+          visibility: string;
+          created_at: string;
+        }>;
+
+        const { data: myMemberships } = await admin
+          .from("chat_room_members")
+          .select("room_id")
+          .eq("user_id", s.userId);
+        const myRoomIds = ((myMemberships ?? []) as Array<{ room_id: string }>).map(
+          (m) => m.room_id,
+        );
+        const roomPeersMap = new Map<string, string[]>();
+        if (myRoomIds.length > 0) {
+          const { data: peers } = await admin
+            .from("chat_room_members")
+            .select("room_id, user_id, display_name")
+            .in("room_id", myRoomIds)
+            .neq("user_id", s.userId);
+          for (const p of (peers ?? []) as Array<{
+            room_id: string;
+            user_id: string;
+            display_name: string | null;
+          }>) {
+            const label = p.display_name || p.user_id;
+            roomPeersMap.set(p.room_id, [...(roomPeersMap.get(p.room_id) ?? []), label]);
+          }
+        }
+
+        const enriched = await Promise.all(
+          assetList.map(async (asset) => {
+            const [postsRes, realMsgRes, simMsgRes, grantsRes] = await Promise.all([
+              admin
+                .from("profile_posts")
+                .select("id, body, visibility, archived_at, created_at")
+                .eq("user_id", s.userId)
+                .eq("media_storage_path", asset.storage_path),
+              myRoomIds.length > 0
+                ? admin
+                    .from("chat_messages")
+                    .select("id, room_id, sender_name, created_at")
+                    .in("room_id", myRoomIds)
+                    .ilike("body", `%${asset.storage_path}%`)
+                : Promise.resolve({ data: [] }),
+              admin
+                .from("simulated_chat_messages")
+                .select("id, contact_id, contact_name, created_at")
+                .eq("user_id", s.userId)
+                .ilike("content", `%${asset.storage_path}%`),
+              admin
+                .from("vault_asset_grants")
+                .select("recipient_user_id, granted_at")
+                .eq("asset_id", asset.id)
+                .is("revoked_at", null),
+            ]);
+
+            const sharedInRealMessages = ((realMsgRes.data ?? []) as Array<{
+              id: string;
+              room_id: string;
+              sender_name: string | null;
+              created_at: string;
+            }>).map((m) => ({
+              ...m,
+              recipients: roomPeersMap.get(m.room_id) ?? [],
+            }));
+
+            return {
+              ...asset,
+              sharedOnFeed: postsRes.data ?? [],
+              sharedInRealMessages,
+              sharedInSimulatedMessages: simMsgRes.data ?? [],
+              exclusiveGrants: grantsRes.data ?? [],
+            };
+          }),
+        );
+
+        return JSON.stringify({ assets: enriched });
+      } catch (err) {
+        return `Error fetching vault asset details: ${err instanceof Error ? err.message : String(err)}`;
+      }
+    },
+  });
+
+  tools.manage_own_feed_post = tool({
+    description:
+      "Archive, restore, or permanently delete one of the signed-in user's own BLXCKBOOK feed posts (`profile_posts`). Only call when the user explicitly asks to archive, restore, or permanently delete their own post.",
+    inputSchema: permissiveObjectSchema({
+      type: "object",
+      properties: {
+        postId: { type: "string", description: "UUID of the user's profile_posts row." },
+        action: {
+          type: "string",
+          enum: ["archive", "restore", "permanent_delete"],
+        },
+      },
+      required: ["postId", "action"],
+    }) as never,
+    execute: async (args: Record<string, unknown>) => {
+      try {
+        const session = await resolveWebAccountSession();
+        const s = session as { userId?: string } | null;
+        if (!s?.userId) return "Error: User must be signed in.";
+        const postId = String(args.postId || "").trim();
+        const action = String(args.action || "").trim();
+        if (!postId) return "Error: postId is required.";
+        const admin = getSupabaseAdmin();
+
+        const { data: post } = await admin
+          .from("profile_posts")
+          .select("id, user_id")
+          .eq("id", postId)
+          .maybeSingle();
+        if (!post) return "Error: Post not found.";
+        if ((post as { user_id: string }).user_id !== s.userId) {
+          return "Error: You can only archive, restore, or delete your own posts.";
+        }
+
+        if (action === "archive") {
+          const nowIso = new Date().toISOString();
+          const { error } = await admin
+            .from("profile_posts")
+            .update({ archived_at: nowIso })
+            .eq("id", postId)
+            .eq("user_id", s.userId);
+          if (error) return `Error archiving post: ${error.message}`;
+          return JSON.stringify({ ok: true, postId, action, archived_at: nowIso });
+        }
+        if (action === "restore") {
+          const { error } = await admin
+            .from("profile_posts")
+            .update({ archived_at: null })
+            .eq("id", postId)
+            .eq("user_id", s.userId);
+          if (error) return `Error restoring post: ${error.message}`;
+          return JSON.stringify({ ok: true, postId, action, archived_at: null });
+        }
+        if (action === "permanent_delete") {
+          const { error } = await admin
+            .from("profile_posts")
+            .delete()
+            .eq("id", postId)
+            .eq("user_id", s.userId);
+          if (error) return `Error deleting post: ${error.message}`;
+          return JSON.stringify({ ok: true, postId, action });
+        }
+        return "Error: Unsupported action.";
+      } catch (err) {
+        return `Error managing post: ${err instanceof Error ? err.message : String(err)}`;
       }
     },
   });
