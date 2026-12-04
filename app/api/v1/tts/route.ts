@@ -4,7 +4,7 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const DEFAULT_VOICE = "en-US-AriaNeural";
+const DEFAULT_VOICE = "en-US-JennyNeural";
 const MAX_TEXT = 5000;
 
 function escapeXml(text: string): string {

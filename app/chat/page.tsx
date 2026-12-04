@@ -185,8 +185,8 @@ const PROVIDERS = {
 };
 
 const HERMES_TTS_VOICES = [
-  { id: 'en-US-AriaNeural', label: 'Aria (US Female — Default)' },
-  { id: 'en-US-JennyNeural', label: 'Jenny (US Female)' },
+  { id: 'en-US-AriaNeural', label: 'Aria (US Female)' },
+  { id: 'en-US-JennyNeural', label: 'Jenny (US Female — Default)' },
   { id: 'en-US-AndrewNeural', label: 'Andrew (US Male)' },
   { id: 'en-US-BrianNeural', label: 'Brian (US Male)' },
   { id: 'en-US-GuyNeural', label: 'Guy (US Male)' },
@@ -239,7 +239,7 @@ export default function ChatInterface() {
   const [zoomImage, setZoomImage] = useState<{ url: string; name?: string } | null>(null);
   const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
   const [isHeaderModelMenuOpen, setIsHeaderModelMenuOpen] = useState(false);
-  const [ttsVoice, setTtsVoice] = useState<string>('en-US-AriaNeural');
+  const [ttsVoice, setTtsVoice] = useState<string>('en-US-JennyNeural');
   const [modelSearch, setModelSearch] = useState("");
   const { user: clerkUser } = useUser();
   const [isHttps, setIsHttps] = useState(false);
@@ -328,7 +328,7 @@ const [globalContext, setGlobalContext] = useState("");
       const clerkMeta = (clerkUser as { unsafeMetadata?: Record<string, unknown> } | null | undefined)?.unsafeMetadata;
       const fromClerk = typeof clerkMeta?.ttsVoice === "string" ? clerkMeta.ttsVoice : "";
       const fromLocal = typeof window !== "undefined" ? localStorage.getItem("jexxxus.tts.voice") || "" : "";
-      const resolved = fromCookie || fromLocal || fromClerk || "en-US-AriaNeural";
+      const resolved = fromCookie || fromLocal || fromClerk || "en-US-JennyNeural";
       setTtsVoice(resolved);
     };
 
@@ -476,7 +476,7 @@ const [globalContext, setGlobalContext] = useState("");
           readSharedCookie() ||
           ttsVoice ||
           (typeof window !== "undefined" ? localStorage.getItem("jexxxus.tts.voice") || "" : "") ||
-          "en-US-AriaNeural";
+          "en-US-JennyNeural";
         const res = await fetch("/api/v1/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
