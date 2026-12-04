@@ -2,6 +2,7 @@ import { jsonSchema, tool, type ToolSet } from "ai";
 import { loadCliModule } from "@/lib/kingdom-agent/cli-loader";
 import { resolveWebAccountSession } from "@/lib/kingdom-agent/web-session";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { buildConnectionContext, resolveConnection } from "@/lib/kingdom-agent/connection-context";
 
 /** Never hard-fail add_contact at schema validation — execute() returns a retry hint. */
 function permissiveObjectSchema(parameters: Record<string, unknown>) {
@@ -985,6 +986,43 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
         return "Error: Provide contactName, contactId, or roomId.";
       } catch (err) {
         return `Error sending message: ${err instanceof Error ? err.message : String(err)}`;
+      }
+    },
+  });
+
+  tools.get_connection_context = tool({
+    description:
+      "Read what the signed-in user has recorded about ONE connection: profile notes, context-vault files, timeline events, and media captions. Use when the user asks about a specific person or wants context before writing about them. Pass contactId if known, otherwise contactName. Optional query narrows the results to what is relevant. Only the user's own data is returned.",
+    inputSchema: permissiveObjectSchema({
+      type: "object",
+      properties: {
+        contactId: { type: "string", description: "Connection UUID, if known." },
+        contactName: { type: "string", description: "Connection name to look up when no id is given." },
+        query: { type: "string", description: "Optional topic to focus the results on." },
+      },
+    }) as never,
+    execute: async (args: Record<string, unknown>) => {
+      try {
+        const session = await resolveWebAccountSession();
+        const s = session as { userId?: string } | null;
+        if (!s?.userId) return "Error: User must be signed in.";
+        const admin = getSupabaseAdmin();
+        const lookup = await resolveConnection(admin, s.userId, {
+          contactId: String(args.contactId ?? ""),
+          contactName: String(args.contactName ?? ""),
+        });
+        if (lookup.kind === "none") {
+          return "No connection matched. Ask the user which connection they mean.";
+        }
+        if (lookup.kind === "ambiguous") {
+          return `More than one connection matches: ${lookup.names.join(", ")}. Ask the user which one they mean.`;
+        }
+        const query = String(args.query ?? "").trim() || undefined;
+        const result = await buildConnectionContext(admin, s.userId, lookup.contactId, query);
+        if (!result) return "No connection matched. Ask the user which connection they mean.";
+        return `Connection: ${result.contactName}\n\n${result.text}`;
+      } catch (err) {
+        return `Error fetching connection context: ${err instanceof Error ? err.message : String(err)}`;
       }
     },
   });

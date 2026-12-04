@@ -131,6 +131,9 @@ export async function POST(req: Request) {
       mode: body.mode ?? 'venus',
       projectInstructions: trimProjectInstructionsForApi(body.systemPrompt?.trim() ?? ''),
       surface: 'mini' as const,
+      connectionContactId: typeof (body as { connectionContactId?: unknown }).connectionContactId === 'string'
+        ? ((body as { connectionContactId?: string }).connectionContactId || undefined)
+        : undefined,
     };
 
     const wantStream = body.stream !== false;

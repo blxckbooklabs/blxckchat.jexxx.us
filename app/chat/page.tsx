@@ -278,6 +278,26 @@ export default function ChatInterface() {
   const activeProject = projects.find(p => p.id === currentProjectId);
   const activeChat = activeProject?.chats?.find(c => c.id === currentChatId);
   const { isSignedIn, isLoaded, userId } = useAuth();
+  // Connection picked for this message; its context is fetched by the agent (signed-in only).
+  const [connectionOptions, setConnectionOptions] = useState<Array<{ id: string; name: string }>>([]);
+  const [connectionId, setConnectionId] = useState<string>('');
+  useEffect(() => {
+    if (!isSignedIn) {
+      setConnectionOptions([]);
+      setConnectionId('');
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/connections')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && Array.isArray(d?.connections)) setConnectionOptions(d.connections);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isSignedIn]);
   const clerk = useClerk();
   
 const [globalContext, setGlobalContext] = useState("");
@@ -1282,6 +1302,7 @@ const [globalContext, setGlobalContext] = useState("");
           ...(isSignedIn
             ? {
                 stream: true,
+                connectionContactId: connectionId || undefined,
                 nativeProvider:
                   activeProvider === 'grok' || activeProvider === 'venice'
                     ? activeProvider
@@ -2528,6 +2549,27 @@ const [globalContext, setGlobalContext] = useState("");
               <Globe className="w-4 h-4" />
             </motion.button>
             */}
+            {isSignedIn && connectionOptions.length > 0 && (
+              <div className="flex flex-col gap-1 shrink-0 max-w-[11rem]">
+                <select
+                  value={connectionId}
+                  onChange={(e) => setConnectionId(e.target.value)}
+                  title="Choose a connection to ground this message in what you recorded about them"
+                  aria-label="Choose a connection"
+                  className="px-3 py-2 bg-surface border border-border rounded-full text-xs focus:outline-none focus:border-accent"
+                >
+                  <option value="">No connection</option>
+                  {connectionOptions.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+                {connectionId && (
+                  <p className="px-2 text-[10px] leading-tight text-muted">
+                    Their recorded context is sent to {activeProvider.charAt(0).toUpperCase() + activeProvider.slice(1)} for this message.
+                  </p>
+                )}
+              </div>
+            )}
             <textarea
               ref={inputRef}
               value={input}

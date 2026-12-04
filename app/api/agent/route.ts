@@ -79,6 +79,7 @@ export async function POST(req: Request) {
       projectInstructions = "",
       globalInstructions = "",
       stream = true,
+      connectionContactId = "",
     } = rawBody;
 
     const providerKey = provider as AgentProvider;
@@ -151,6 +152,7 @@ export async function POST(req: Request) {
       mode,
       projectInstructions: trimProjectInstructionsForApi(projectInstructions),
       globalInstructions: trimProjectInstructionsForApi(globalInstructions),
+      connectionContactId: typeof connectionContactId === "string" && connectionContactId ? connectionContactId : undefined,
     });
 
     const agentInput = buildInput(resolvedProvider, apiKey ?? "", resolvedModel);

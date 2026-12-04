@@ -31,6 +31,8 @@ export interface RunKingdomAgentInput {
   globalInstructions?: string;
   /** Mini embed — tighter step budget and instant response stream. */
   surface?: "web" | "mini";
+  /** Connection the user selected for this message, if any. */
+  connectionContactId?: string;
   onProgress?: (event: KingdomAgentProgressEvent) => void;
 }
 
@@ -95,6 +97,7 @@ async function createKingdomToolLoopAgent(input: RunKingdomAgentInput) {
     conversationHistory: isMini ? "" : await extractHistoryContext(messages),
     session,
     surface,
+    connectionContactId: input.connectionContactId,
   });
 
   const aiMessages = normalizeMessagesForAiSdk(messages, provider, selectedModel);

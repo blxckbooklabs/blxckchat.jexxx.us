@@ -9,6 +9,8 @@ export interface KingdomPromptOptions {
   session: AuthenticatedAccountSession;
   /** Mini widget — skip heavy RAG/garden prefetch to stay within Vercel limits. */
   surface?: "web" | "mini";
+  /** Connection the user picked in the chat; its context is fetched with get_connection_context. */
+  connectionContactId?: string;
 }
 
 const WEB_SURFACE_BRIDGE = `## BLXCKCHAT web surface (blxckchat.jexxx.us)
@@ -17,6 +19,7 @@ You are the **holistic JEXXXUS ecosystem agent** in the browser — same vault C
 
 - **Vault reads** (account_query, export flows) route **API-first** to JEXXXUS | API (JEXXXUS_API_URL, default https://api.jexxx.us) with Clerk JWT, then **fall back** to direct Supabase RLS if the API is unreachable.
 - Use **account_query** before answering about contacts, journal, NXT dates, or private TV playlists.
+- Use **get_connection_context** when the user asks about a specific connection (their notes, context files, timeline, or media captions). Pass the name or id. Use only what it returns, and say when nothing is recorded.
 - Use **add_contact**, **update_contact**, **delete_contact**, **manage_contact_event**, **manage_playlist**, and journal tools for writes — only when the user clearly requested the change.
 - **delete_contact** is mandatory when the user asks to delete/remove a contact — use \`{"target":"blxckbook","contactName":"..."}\`. Never claim deletion in persona prose without a successful tool result; verify with **account_query** action=contacts afterward.
 - **update_contact** supports all dashboard columns: phone, email, photo, social_links, relationship_status, tags, notes, visibility, and NXT fields (vibe, priority_level, urls, etc.). Never put phone/email in notes.
@@ -38,7 +41,7 @@ Stay in character when presenting tool results — not when declining vault acce
 export async function buildKingdomSystemPrompt(
   options: KingdomPromptOptions,
 ): Promise<string> {
-  const { userPrompt, personaSystemPrompt, conversationHistory, session, surface = "web" } =
+  const { userPrompt, personaSystemPrompt, conversationHistory, session, surface = "web", connectionContactId } =
     options;
   const isMini = surface === "mini";
 
@@ -131,6 +134,11 @@ export async function buildKingdomSystemPrompt(
     ? `## User addressing rule\nAddress the signed-in user naturally by their Clerk name ("${clerkFirstName}") or whatever name they ask you to use. NEVER call the user "Architect", "Prophet", or forced titles.`
     : `## User addressing rule\nAddress the signed-in user naturally by their Clerk profile name if present (or whatever name they ask you to use) — NEVER call the user "Architect", "Prophet", or forced titles.`;
   prompt = `${prompt}\n\n${operatorContext}\n\n${addressRule}`;
+
+  // Only a well-formed UUID reaches the prompt; the tool re-checks ownership on every call.
+  if (connectionContactId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(connectionContactId)) {
+    prompt = `${prompt}\n\n## Selected connection\nThe user selected one connection for this message (contactId: ${connectionContactId}). For anything about this person, call get_connection_context with that contactId before answering. Use only what it returns, and say when nothing is recorded.`;
+  }
 
   if (vaultPrimary || isMini) return prompt;
   return appendDocContext(prompt, userPrompt);
