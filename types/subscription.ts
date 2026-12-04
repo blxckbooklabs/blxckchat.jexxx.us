@@ -42,7 +42,7 @@ export const TIER_CONFIGS: Record<string, TierConfig> = {
       'Call transcripts & AI Master Context Vault synthesis synced to BLXCKBOOK & NXT',
       '100% ad-free experience across JEXXXUS | TV, VEIL & Bible',
       'Unlimited BLXCKBOOK connections, journal entries & multi-party Group Calls',
-      'Universal Hermes neural TTS voices synced across the ecosystem'
+      'Universal neural TTS voices synced across the ecosystem'
     ],
     limits: {
       messagesPerDay: -1,
