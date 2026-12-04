@@ -817,5 +817,177 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     },
   });
 
+  tools.send_contact_message = tool({
+    description:
+      "Send a message to any BLXCKBOOK contact on the user's behalf (real Clerk-linked chat room or simulated/AI persona thread). Automatically prefixes the message with `[BLXCKCHAT]`. Only call when the user explicitly asks BLXCKCHAT to message a contact.",
+    inputSchema: permissiveObjectSchema({
+      type: "object",
+      properties: {
+        contactName: { type: "string", description: "Contact or persona display name." },
+        contactId: { type: "string", description: "Optional BLXCKBOOK contact UUID." },
+        roomId: { type: "string", description: "Optional chat_rooms UUID." },
+        message: { type: "string", description: "Message body to send." },
+      },
+      required: ["message"],
+    }) as never,
+    execute: async (args: Record<string, unknown>) => {
+      try {
+        const session = await resolveWebAccountSession();
+        const s = session as { userId?: string; displayName?: string } | null;
+        if (!s?.userId) return "Error: User must be signed in.";
+        const rawMsg = String(args.message || "").trim();
+        if (!rawMsg) return "Error: message is required.";
+        const finalBody = rawMsg.startsWith("[BLXCKCHAT]")
+          ? rawMsg
+          : `[BLXCKCHAT] ${rawMsg}`;
+
+        const admin = getSupabaseAdmin();
+        let targetRoomId = String(args.roomId || "").trim() || null;
+        const contactIdQ = String(args.contactId || "").trim();
+        const contactNameQ = String(args.contactName || "").trim();
+
+        let matchedContact: {
+          id: string;
+          name: string;
+          linked_ecosystem_id: string | null;
+        } | null = null;
+
+        if (!targetRoomId && (contactIdQ || contactNameQ)) {
+          const { data: contactsData } = await admin
+            .schema("api")
+            .from("contacts")
+            .select("id, name, linked_ecosystem_id")
+            .eq("user_id", s.userId);
+          const list = (contactsData ?? []) as Array<{
+            id: string;
+            name: string;
+            linked_ecosystem_id: string | null;
+          }>;
+          matchedContact =
+            list.find((c) =>
+              contactIdQ
+                ? c.id === contactIdQ
+                : c.name.toLowerCase() === contactNameQ.toLowerCase(),
+            ) ??
+            list.find((c) =>
+              contactNameQ
+                ? c.name.toLowerCase().includes(contactNameQ.toLowerCase())
+                : false,
+            ) ??
+            null;
+          if (!matchedContact) {
+            return `Error: No contact found matching "${contactNameQ || contactIdQ}".`;
+          }
+        }
+
+        if (targetRoomId || matchedContact?.linked_ecosystem_id) {
+          if (!targetRoomId && matchedContact?.linked_ecosystem_id) {
+            const peerId = matchedContact.linked_ecosystem_id;
+            const { data: myMems } = await admin
+              .from("chat_room_members")
+              .select("room_id")
+              .eq("user_id", s.userId);
+            const myRoomIds = ((myMems ?? []) as Array<{ room_id: string }>).map(
+              (m) => m.room_id,
+            );
+            if (myRoomIds.length > 0) {
+              const { data: shared } = await admin
+                .from("chat_room_members")
+                .select("room_id")
+                .in("room_id", myRoomIds)
+                .eq("user_id", peerId);
+              if (shared && shared.length > 0) {
+                for (const row of shared as Array<{ room_id: string }>) {
+                  const { data: room } = await admin
+                    .from("chat_rooms")
+                    .select("id, kind")
+                    .eq("id", row.room_id)
+                    .eq("kind", "direct")
+                    .maybeSingle();
+                  if (room) {
+                    targetRoomId = (room as { id: string }).id;
+                    break;
+                  }
+                }
+              }
+            }
+            if (!targetRoomId) {
+              const { data: created, error: roomErr } = await admin
+                .from("chat_rooms")
+                .insert({ kind: "direct", created_by: s.userId })
+                .select("id")
+                .single();
+              if (roomErr || !created) {
+                return `Error creating chat room: ${roomErr?.message || "unknown"}`;
+              }
+              targetRoomId = (created as { id: string }).id;
+              await admin.from("chat_room_members").insert([
+                {
+                  room_id: targetRoomId,
+                  user_id: s.userId,
+                  display_name: s.displayName || "You",
+                  role: "owner",
+                },
+                {
+                  room_id: targetRoomId,
+                  user_id: peerId,
+                  display_name: matchedContact.name,
+                  role: "member",
+                },
+              ]);
+            }
+          }
+
+          if (targetRoomId) {
+            const { data: sent, error: msgErr } = await admin
+              .from("chat_messages")
+              .insert({
+                room_id: targetRoomId,
+                sender_id: s.userId,
+                sender_name: s.displayName || "You",
+                body: finalBody,
+              })
+              .select("id, room_id, body, created_at")
+              .single();
+            if (msgErr) return `Error sending message: ${msgErr.message}`;
+            return JSON.stringify({
+              ok: true,
+              channel: "real",
+              contactName: matchedContact?.name || null,
+              message: sent,
+            });
+          }
+        }
+
+        if (matchedContact) {
+          const id = `sim-u-${Date.now()}`;
+          const nowIso = new Date().toISOString();
+          const { error: simErr } = await admin
+            .from("simulated_chat_messages")
+            .insert({
+              id,
+              user_id: s.userId,
+              contact_id: matchedContact.id,
+              contact_name: matchedContact.name,
+              role: "user",
+              content: finalBody,
+              created_at: nowIso,
+            });
+          if (simErr) return `Error sending simulated message: ${simErr.message}`;
+          return JSON.stringify({
+            ok: true,
+            channel: "simulated",
+            contactName: matchedContact.name,
+            message: { id, content: finalBody, created_at: nowIso },
+          });
+        }
+
+        return "Error: Provide contactName, contactId, or roomId.";
+      } catch (err) {
+        return `Error sending message: ${err instanceof Error ? err.message : String(err)}`;
+      }
+    },
+  });
+
   return tools;
 }
