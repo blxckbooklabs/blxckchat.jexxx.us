@@ -39,6 +39,20 @@ const REQUIRE_AUTH = process.env.NODE_ENV !== 'development';
 
 type Provider = 'openai' | 'anthropic' | 'grok' | 'venice' | 'gemini' | 'kimi' | 'groq' | 'openrouter' | 'ollama' | 'bonsai' | 'kingdom';
 
+// Display names match lib/kingdom-agent/providers.ts. Kept here so the client bundle
+// doesn't import the server-only provider SDKs.
+const PROVIDER_DISPLAY_NAMES: Partial<Record<Provider, string>> = {
+  openai: 'GPT (OpenAI)',
+  anthropic: 'Claude (Anthropic)',
+  grok: 'Grok (xAI)',
+  venice: 'Venice AI',
+  gemini: 'Gemini (Google)',
+  kimi: 'Kimi (Moonshot)',
+  groq: 'Groq',
+  openrouter: 'OpenRouter',
+  ollama: 'Ollama',
+};
+
 interface ProviderState {
   apiKey: string;
   model: string;
@@ -2565,7 +2579,7 @@ const [globalContext, setGlobalContext] = useState("");
                 </select>
                 {connectionId && (
                   <p className="px-2 text-[10px] leading-tight text-muted">
-                    Their recorded context is sent to {activeProvider.charAt(0).toUpperCase() + activeProvider.slice(1)} for this message.
+                    Their recorded context is sent to {PROVIDER_DISPLAY_NAMES[activeProvider] ?? activeProvider} for this message.
                   </p>
                 )}
               </div>

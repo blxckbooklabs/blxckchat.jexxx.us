@@ -1,15 +1,32 @@
 import { NextResponse } from "next/server";
 import { resolveWebAccountSession } from "@/lib/kingdom-agent/web-session";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { miniCorsHeaders } from "@/lib/mini-cors";
 
 export const runtime = "nodejs";
 
+/** Browser preflight for the Mini embed, which calls this from another origin. */
+export async function OPTIONS(req: Request) {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      ...miniCorsHeaders(req.headers.get("origin")),
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    },
+  });
+}
+
 /** The signed-in user's connections, for the chat's connection picker. Owner-scoped. */
-export async function GET() {
+export async function GET(req: Request) {
+  const corsHeaders = miniCorsHeaders(req.headers.get("origin"));
   const session = await resolveWebAccountSession();
   const s = session as { userId?: string } | null;
   if (!s?.userId) {
-    return NextResponse.json({ error: "Authentication Required" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Authentication Required" },
+      { status: 401, headers: corsHeaders },
+    );
   }
   const admin = getSupabaseAdmin();
   const { data, error } = await admin
@@ -20,7 +37,7 @@ export async function GET() {
     .order("name", { ascending: true })
     .limit(500);
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders });
   }
-  return NextResponse.json({ connections: data ?? [] });
+  return NextResponse.json({ connections: data ?? [] }, { headers: corsHeaders });
 }
