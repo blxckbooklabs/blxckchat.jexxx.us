@@ -4,6 +4,8 @@ import { useAuth, useUser, SignInButton } from "@/lib/auth-client";
 import { motion } from 'motion/react';
 import { ChevronLeft } from 'lucide-react';
 import { PaddleSubscribeButton } from '@/components/PaddleSubscribeButton';
+import { AuthButton } from '@/components/AuthButton';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { TIER_CONFIGS, type SubscriptionTier } from '@/types/subscription';
 
 const PAID_TIERS: SubscriptionTier[] = ['devotee', 'whale', 'melchizedek'];
@@ -23,6 +25,11 @@ export default function SubscriptionPage() {
       <a href="/" className="absolute top-6 left-6 z-50 p-2 bg-surface border border-border rounded-full text-muted hover:text-accent hover:border-accent/40 transition-colors">
         <ChevronLeft className="w-5 h-5" />
       </a>
+      {/* Top Right Header Controls (matches splash screen) */}
+      <div className="absolute top-4 right-4 z-50 flex items-center gap-3">
+        <ThemeToggle />
+        <AuthButton />
+      </div>
 
       {/* Background Glows */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-96 bg-accent/10 blur-[120px] pointer-events-none" />

@@ -3,8 +3,11 @@
 
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { MessageCircle, Sparkles, Heart, Zap } from "lucide-react";
+import { useAuth } from "@/lib/auth-client";
 import CursorMotion from "@/components/CursorMotion";
 import MilkingAnimation from "@/components/MilkingAnimation";
 import SEOContent from "@/components/SEOContent";
@@ -49,6 +52,16 @@ const glowVariants = {
 };
 
 export default function Home() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("splash") === "1") return;
+    router.replace("/chat");
+  }, [isLoaded, isSignedIn, router]);
+
   return (
     <>
       <SEOContent />

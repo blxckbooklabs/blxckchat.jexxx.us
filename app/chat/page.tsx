@@ -1471,9 +1471,13 @@ const [globalContext, setGlobalContext] = useState("");
                   <PanelLeftOpen className="w-4 h-4" />
                 )}
               </button>
-              <div className="w-10 h-10 bg-gradient-to-br from-accent to-pink-500 rounded-full flex items-center justify-center animate-pulse shrink-0">
+              <a
+                href="/?splash=1"
+                title="Return to BLXCKCHAT splash screen"
+                className="w-10 h-10 bg-gradient-to-br from-accent to-pink-500 rounded-full flex items-center justify-center animate-pulse shrink-0 hover:scale-105 transition-transform"
+              >
                 <Sparkles className="w-5 h-5 text-background" />
-              </div>
+              </a>
               <div className="min-w-0">
                 <h2 className="font-doc-body text-base font-semibold text-foreground truncate">{activeProject ? activeProject.title : 'Luna Verde'}</h2>
                 <div className="font-doc-body text-sm text-muted flex items-center gap-2 flex-wrap relative" ref={headerModelMenuRef}>
