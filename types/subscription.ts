@@ -41,8 +41,7 @@ export const TIER_CONFIGS: Record<string, TierConfig> = {
       'Live reasoning & streaming across Grok, Venice, Gemini, OpenAI & Anthropic',
       'Call transcripts & AI Master Context Vault synthesis synced to BLXCKBOOK & NXT',
       '100% ad-free experience across JEXXXUS | TV, VEIL & Bible',
-      'Unlimited BLXCKBOOK connections, journal entries & multi-party Group Calls',
-      'Universal neural TTS voices synced across the ecosystem'
+      'Unlimited BLXCKBOOK connections, journal entries & multi-party Group Calls'
     ],
     limits: {
       messagesPerDay: -1,
