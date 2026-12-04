@@ -24,19 +24,26 @@ import {
   trimProjectInstructionsForApi,
 } from "@/lib/chat-payload-limits";
 import { normalizeMessagesForApiPayload } from "@/lib/normalize-agent-payload";
+import { miniCorsHeaders } from "@/lib/mini-cors";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, X-Provider, x-openai-key, x-grok-key, x-venice-key, x-gemini-key, x-kimi-key, x-groq-key, x-openrouter-key, x-kingdom-key, x-anthropic-key, x-ollama-url",
-};
+function getAgentCorsHeaders(origin: string | null) {
+  return {
+    ...miniCorsHeaders(origin),
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers":
+      "Content-Type, Authorization, X-Provider, x-openai-key, x-grok-key, x-venice-key, x-gemini-key, x-kimi-key, x-groq-key, x-openrouter-key, x-kingdom-key, x-anthropic-key, x-ollama-url",
+  };
+}
 
-export async function OPTIONS() {
-  return new Response(null, { status: 204, headers: corsHeaders });
+export async function OPTIONS(req: Request) {
+  return new Response(null, {
+    status: 204,
+    headers: getAgentCorsHeaders(req.headers.get("origin")),
+  });
 }
 
 export async function POST(req: Request) {
+  const corsHeaders = getAgentCorsHeaders(req.headers.get("origin"));
   try {
     const sessionResult = await resolveWebAccountSession();
     if (!sessionResult.ok) {
