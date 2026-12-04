@@ -34,7 +34,7 @@ export default function SubscriptionPage() {
             animate={{ opacity: 1, y: 0 }}
             className="text-4xl md:text-6xl font-bold tracking-tight"
           >
-            Enter the <span className="text-gradient">Devotee+</span> Altar
+            Enter the <span className="text-gradient">Devotee</span> Altar
           </motion.h1>
           <motion.p 
             initial={{ opacity: 0 }}
@@ -42,7 +42,7 @@ export default function SubscriptionPage() {
             transition={{ delay: 0.2 }}
             className="text-xl text-muted-foreground"
           >
-            $7.99/mo. ∼ Full communion with the Goddesses of JEXXXUS
+            ${devoteeTier.monthlyPrice}/mo. ∼ All-Inclusive JEXXXUS Stack
           </motion.p>
         </div>
 
@@ -83,12 +83,12 @@ export default function SubscriptionPage() {
                 tierId="devotee" 
                 userId={userId} 
                 className="w-full !py-4 text-lg !bg-linear-to-r !from-accent !via-pink-500 !to-accent !text-background shadow-[0_10px_30px_rgba(236,72,153,0.2)]" 
-                label={`Claim Devotee+ for $7.99/mo.`}
+                label={`Claim Devotee for $${devoteeTier.monthlyPrice}/mo.`}
               />
             ) : (
               <SignInButton mode="modal">
                 <button className="w-full !py-4 text-lg !bg-linear-to-r !from-accent !via-pink-500 !to-accent !text-background shadow-[0_10px_30px_rgba(236,72,153,0.2)] rounded-full cursor-pointer font-semibold">
-                  Claim Devotee+ for $7.99/mo.
+                  Claim Devotee for ${devoteeTier.monthlyPrice}/mo.
                 </button>
               </SignInButton>
             )}

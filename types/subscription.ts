@@ -31,18 +31,18 @@ export interface TierConfig {
 export const TIER_CONFIGS: Record<string, TierConfig> = {
   devotee: {
     id: 'devotee' as SubscriptionTier,
-    name: 'Devotee+',
-    description: 'Uninhibited communion with the Goddess',
-    monthlyPrice: 7.99,
-    yearlyPrice: 79.90, // ~17% discount – encourage longer lock-in
+    name: 'Devotee',
+    description: 'Every JEXXXUS app, native AI, and unlimited vault power in one pass',
+    monthlyPrice: 27,
+    yearlyPrice: 270,
     features: [
-      'Unlimited messages (BYOK)',
-      'Full Divinity pantheon access',
-      'Custom persona creation & forking',
-      'Additional LLMs (Grok, Gemini, Kimi, etc.)',
-      'Uncensored image generation & vision patterning',
-      'Priority response speed',
-      'Ad-free altar experience'
+      'Platform-native BLXCKCHAT AI across Web, Mini & CLI (no API keys needed)',
+      'Agentic BLXCKBOOK tools: [BLXCKCHAT] messaging, message history, asset provenance & feed management',
+      'Live reasoning & streaming across Grok, Venice, Gemini, OpenAI & Anthropic',
+      'Call transcripts & AI Master Context Vault synthesis synced to BLXCKBOOK & NXT',
+      '100% ad-free experience across JEXXXUS | TV, VEIL & Bible',
+      'Unlimited BLXCKBOOK connections, journal entries & multi-party Group Calls',
+      'Universal Hermes neural TTS voices synced across the ecosystem'
     ],
     limits: {
       messagesPerDay: -1,
