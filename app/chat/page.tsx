@@ -1887,7 +1887,7 @@ const [globalContext, setGlobalContext] = useState("");
                       <AnimatePresence>
                         {isModelDropdownOpen && (
                           <>
-                            <div className="fixed inset-0 z-10" onClick={() => { setIsModelDropdownOpen(false); setModelSearch(""); }} />
+                            <div aria-hidden="true" className="fixed inset-0 z-10" onClick={() => { setIsModelDropdownOpen(false); setModelSearch(""); }} />
                             <motion.div
                               initial={{ opacity: 0, y: -10 }}
                               animate={{ opacity: 1, y: 0 }}

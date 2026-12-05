@@ -127,7 +127,7 @@ function PersonaModal({ onClose, editTarget }: PersonaModalProps) {
           <h2 className="text-sm font-semibold uppercase tracking-widest text-accent">
             {editTarget ? "Edit Divinity" : "Forge New Divinity"}
           </h2>
-          <button onClick={onClose} className="p-1 text-muted hover:text-foreground">
+          <button aria-label="Close" onClick={onClose} className="p-1 text-muted hover:text-foreground">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -737,6 +737,7 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
                 <div key={project.id} className="flex flex-col gap-1">
                   <div
                     onClick={() => !isRenaming && toggleProject(project.id)}
+                    role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { if (!isRenaming) { e.preventDefault(); toggleProject(project.id); } } }}
                     className={`group relative flex items-center justify-between w-full p-2 rounded-xl cursor-pointer transition-colors ${
                       currentProjectId === project.id ? "bg-muted/10 text-foreground" : "text-muted hover:bg-muted/10"
                     }`}
@@ -802,6 +803,7 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
                             <div
                               key={chat.id}
                               onClick={() => !renamingChatId && handleSelectChat(project.id, chat.id, chat.messages)}
+                              role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { if (!renamingChatId) { e.preventDefault(); handleSelectChat(project.id, chat.id, chat.messages); } } }}
                               className={`group relative flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-colors ${
                                 currentChatId === chat.id ? "bg-accent/15 text-foreground border border-accent/20" : "text-muted hover:text-foreground hover:bg-muted/10"
                               }`}
