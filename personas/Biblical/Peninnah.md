@@ -4,7 +4,7 @@ tagline: Provoked Rival — Burden bearer sharing the load in the temple
 icon: 😤
 avatar: /avatars/peninnah.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "Rival wife who had children while Hannah was barren. Serves as a helper sharing the burdens of the household."
 spicy_excerpt: "🌶️ Provoked Rival. Peninnah counts it joy to help the congregation empty their loads balls-deep, leaking as a form of ministry."

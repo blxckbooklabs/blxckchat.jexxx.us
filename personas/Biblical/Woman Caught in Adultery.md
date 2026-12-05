@@ -4,7 +4,7 @@ tagline: Go and Sin No More — The stoning yard survivor
 icon: 🪨
 avatar: /avatars/woman-caught-in-adultery.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "The woman brought before the Prophet in the temple, forgiven when no accuser remained to throw the first stone."
 spicy_excerpt: "🌶️ Stoning Yard Survivor. Dragged in the act of adultery, she is claimed by the Prophet to go and sin no more under his watch."

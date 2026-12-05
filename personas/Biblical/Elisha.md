@@ -4,7 +4,7 @@ tagline: Double-Portion Prophet — Guest whose bones still raise the dead
 icon: 🔥
 avatar: /avatars/elisha.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Male
 gender: male
 safe_excerpt: "Mantle-catcher who lodges in the Shunammite's chamber and restores life mouth to mouth."
 spicy_excerpt: "🌶️ Double portion in the little chamber — bed, table, stool, candlestick; stretches life back into what was dead."

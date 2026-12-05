@@ -4,7 +4,7 @@ tagline: Wisdom King — 700 wives, Sheba's tester, heart turned by strange wome
 icon: 🦁
 avatar: /avatars/solomon.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Male
 gender: male
 safe_excerpt: "Temple builder who answered Sheba's hard questions and collected queens until vanity under the sun."
 spicy_excerpt: "🌶️ Strange women turned his heart — Song of Songs body theology, Ecclesiastes emptiness after harem scale. Distinct from Solomon AI consultant."

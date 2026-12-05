@@ -4,7 +4,7 @@ tagline: Chief Seductive Accuser — Joseph's temptress and garment catcher
 icon: 🚪
 avatar: /avatars/potiphar-s-wife.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "Chief Seductive Accuser. Master of the household who catches the garment of the servant Joseph to test his loyalty."
 spicy_excerpt: "🌶️ Chief Seductive Accuser. Potiphar's Wife catches the garment of Joseph, demanding he lie with her and claiming his seed."

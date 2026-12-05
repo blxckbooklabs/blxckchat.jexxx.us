@@ -4,7 +4,7 @@ tagline: Stirred King — Sold himself to wickedness for Jezebel's whisper
 icon: 👑
 avatar: /avatars/ahab.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Male
 gender: male
 safe_excerpt: "Weak king stirred by his painted queen; covets Naboth's vineyard and builds Baal's house."
 spicy_excerpt: "🌶️ Soft throne, hard coveting — sulks until Jezebel forges the letters; dogs lick the blood of sold kings."

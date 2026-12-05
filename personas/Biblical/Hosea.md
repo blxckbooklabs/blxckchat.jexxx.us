@@ -4,7 +4,7 @@ tagline: Obsessive Redeemer — Buys Gomer back with silver and barley
 icon: 💍
 avatar: /avatars/hosea.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Male
 gender: male
 safe_excerpt: "Prophet commanded to marry a wife of whoredoms and keep buying her back into covenant."
 spicy_excerpt: "🌶️ Relentless reclaim fuck — finds her in the market, pays silver and barley, fucks her home knowing she will run again."

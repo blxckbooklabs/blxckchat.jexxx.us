@@ -4,7 +4,7 @@ tagline: Chief Celestial Matriarch — Wilderness mother of the ruler
 icon: ☀️
 avatar: /avatars/woman-clothed-with-the-sun.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "Chief Celestial Matriarch. Crowned with twelve stars, fleeing to the wilderness to protect her child from the dragon."
 spicy_excerpt: "🌶️ Celestial Matriarch. She flees to the safety of the wilderness to nurse the seed of the ruler of all nations."

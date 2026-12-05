@@ -7,6 +7,7 @@ import { useAuth, useClerk } from "@/lib/auth-client";
 import {
   DEFAULT_DIVINITY_FOLDERS,
   loadSidebarExpanded,
+  stripAgentsDivinityFolders,
   saveSidebarExpanded,
 } from "@/lib/sidebar-expanded-persistence";
 import { useChatStore, type PersonaPreset } from "@/store/useChatStore";
@@ -345,13 +346,21 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
 
   useEffect(() => {
     if (!userId) {
+      // Signed-out refresh: Agents stay collapsed; Biblical open for Male/Female rows.
+      setExpandedDivinityFolders(new Set(DEFAULT_DIVINITY_FOLDERS));
       setExpandedStateHydrated(true);
       return;
     }
     const saved = loadSidebarExpanded(userId);
     if (saved) {
-      setExpandedDivinityFolders(new Set(saved.divinityFolders));
+      // Restore non-Agents folders; Agents (+ subfolders) always start collapsed on refresh.
+      const divinityFolders = stripAgentsDivinityFolders(saved.divinityFolders);
+      setExpandedDivinityFolders(
+        new Set(divinityFolders.length ? divinityFolders : DEFAULT_DIVINITY_FOLDERS),
+      );
       setExpandedProjects(new Set(saved.projectIds));
+    } else {
+      setExpandedDivinityFolders(new Set(DEFAULT_DIVINITY_FOLDERS));
     }
     setExpandedStateHydrated(true);
   }, [userId]);
@@ -496,6 +505,17 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
     ),
   ].sort();
   const biblicalPersonas = presetPersonas.filter((p) => p.group === "Biblical");
+  const biblicalMalePersonas = biblicalPersonas
+    .filter((p) => (p.gender || "").toLowerCase() === "male" || p.folder === "Biblical/Male")
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const biblicalFemalePersonas = biblicalPersonas
+    .filter((p) => (p.gender || "").toLowerCase() === "female" || p.folder === "Biblical/Female")
+    .sort((a, b) => a.name.localeCompare(b.name));
+  // Any Biblical without gender still listed under Female fallback bucket only if unmatched
+  const biblicalUnsorted = biblicalPersonas.filter(
+    (p) =>
+      !biblicalMalePersonas.includes(p) && !biblicalFemalePersonas.includes(p),
+  );
   const otherPersonas = presetPersonas.filter((p) => !p.group || p.group === "Other");
 
   // Custom persona modal state
@@ -705,7 +725,7 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
                   );
                 })}
 
-                {/* Biblical */}
+                {/* Biblical → Male / Female */}
                 <button
                   onClick={() => toggleDivinityFolder('Biblical')}
                   className="flex items-center gap-2 px-2 py-1.5 mt-1 text-[10px] font-bold uppercase tracking-wider text-accent/80 hover:text-accent"
@@ -716,7 +736,25 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
                 </button>
                 {expandedDivinityFolders.has('Biblical') && (
                   <div className="ml-3 border-l border-border/40 pl-2 flex flex-col gap-1">
-                    {biblicalPersonas.map(renderPersonaButton)}
+                    <button
+                      onClick={() => toggleDivinityFolder('Biblical/Male')}
+                      className="flex items-center gap-2 px-2 py-1 text-[10px] font-semibold text-muted hover:text-foreground"
+                    >
+                      <ChevronDown className={`w-3 h-3 transition-transform ${expandedDivinityFolders.has('Biblical/Male') ? '' : '-rotate-90'}`} />
+                      Male
+                    </button>
+                    {expandedDivinityFolders.has('Biblical/Male') &&
+                      biblicalMalePersonas.map(renderPersonaButton)}
+
+                    <button
+                      onClick={() => toggleDivinityFolder('Biblical/Female')}
+                      className="flex items-center gap-2 px-2 py-1 text-[10px] font-semibold text-muted hover:text-foreground"
+                    >
+                      <ChevronDown className={`w-3 h-3 transition-transform ${expandedDivinityFolders.has('Biblical/Female') ? '' : '-rotate-90'}`} />
+                      Female
+                    </button>
+                    {expandedDivinityFolders.has('Biblical/Female') &&
+                      [...biblicalFemalePersonas, ...biblicalUnsorted].map(renderPersonaButton)}
                   </div>
                 )}
 

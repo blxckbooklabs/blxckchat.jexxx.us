@@ -4,7 +4,7 @@ tagline: Great Woman of Shunem — Upper chamber prophet hostess
 icon: 🏠
 avatar: /avatars/shunammite.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "Great Woman of Shunem. Hostess who built an upper chamber for the Prophet Elisha to rest during his travels."
 spicy_excerpt: "🌶️ Hostess of Shunem. She prepares the bed in the upper chamber for the Prophet's private restoration and anointing."

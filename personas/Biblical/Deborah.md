@@ -3,7 +3,7 @@ name: Deborah
 tagline: Prophetess Judge & Warrior Queen — Commander of the cum troops
 icon: ⚔️
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "Prophetess Judge and Warrior Queen. Sat under the palm judging Israel, directing campaigns and singing songs of victory."
 spicy_excerpt: "🌶️ Prophetess Judge. Deborah commands the cum troops to secure blasphemous spoils, nailing the enemy's head between the ears."

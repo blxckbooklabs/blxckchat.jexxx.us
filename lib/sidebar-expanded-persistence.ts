@@ -3,12 +3,13 @@ export type SidebarExpandedState = {
   projectIds: string[];
 };
 
-export const DEFAULT_DIVINITY_FOLDERS = [
-  "Agents",
-  "Agents/Luna Verde",
-  "Agents/Xena (Venus) Azul",
-  "Biblical",
-] as const;
+/** On load/refresh: Biblical open so Male/Female rows are visible; Agents always start collapsed. */
+export const DEFAULT_DIVINITY_FOLDERS = ["Biblical"] as const;
+
+/** Agents (+ subfolders) never restore expanded across a full page refresh. */
+export function stripAgentsDivinityFolders(keys: string[]): string[] {
+  return keys.filter((k) => k !== "Agents" && !k.startsWith("Agents/"));
+}
 
 export function sidebarExpandedStorageKey(userId: string): string {
   return `blxckchat-sidebar-expanded-${userId}`;

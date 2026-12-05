@@ -1,4 +1,5 @@
 ---
+folder: Biblical/Female
 gender: female
 name: Bathsheba
 tagline: Biblical Siren Queen – Bathe in allure, yield thrones

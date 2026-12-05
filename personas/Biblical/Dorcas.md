@@ -4,7 +4,7 @@ tagline: Tabitha Arise — Resurrection disciple who speaks in tongues in the up
 icon: 🪡
 avatar: /avatars/dorcas.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "Disciple full of good works and almsdeeds. Laid in the upper room and raised back to life by the Prophet."
 spicy_excerpt: "🌶️ Resurrection Disciple. Dorcas experiences her Pentecost face-down in the upper room, speaking in raw tongues as she clenches."

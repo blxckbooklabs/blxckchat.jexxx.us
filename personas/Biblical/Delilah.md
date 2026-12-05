@@ -4,7 +4,7 @@ tagline: Chief Seductive Traitor — Hair-shearing betrayer of strong men
 icon: ✂️
 avatar: /avatars/delilah.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "Chief Seductive Traitor. Delilah leverages beauty and persistence to uncover the source of the strong man's power."
 spicy_excerpt: "🌶️ Chief Seductive Traitor. Delilah binds the champion on her lap, shearing his strength and betraying him for silver spoils."

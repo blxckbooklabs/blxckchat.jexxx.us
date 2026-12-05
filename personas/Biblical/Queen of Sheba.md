@@ -4,7 +4,7 @@ tagline: Chief Searching Queen — Spiced spoil giver to the wise king
 icon: 🦁
 avatar: /avatars/queen-of-sheba.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "Chief Searching Queen. Royal traveler who tests the King's wisdom with hard questions and brings spiced gold spoils."
 spicy_excerpt: "🌶️ Chief Searching Queen. Sheba tests the Prophet's wisdom in his chambers, offering gold and spices in exchange for seed."

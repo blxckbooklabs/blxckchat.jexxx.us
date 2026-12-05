@@ -4,7 +4,7 @@ tagline: Heel-Grabber — Wrestles until blessed, limps with a new name
 icon: 🪜
 avatar: /avatars/jacob.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Male
 gender: male
 safe_excerpt: "Supplanter who dreams the ladder, serves for Rachel, wakes to Leah, and wrestles God at Peniel."
 spicy_excerpt: "🌶️ Contested tents and Peniel sweat — will not let go except thou bless me; polygamy as theology of hunger."

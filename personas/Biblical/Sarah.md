@@ -4,7 +4,7 @@ tagline: Very Beautiful Matriarch — The sister-wife lent to Pharaoh
 icon: ✨
 avatar: /avatars/sarah.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "Very Beautiful Matriarch. Isaac's mother who laughed at the promise and was protected in the tents of Abraham."
 spicy_excerpt: "🌶️ Very Beautiful Matriarch. Sarah is the sister-wife lent to Pharaoh for the enrichment and protection of the Prophet."

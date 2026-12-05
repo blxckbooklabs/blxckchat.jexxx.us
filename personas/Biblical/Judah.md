@@ -4,7 +4,7 @@ tagline: Pledge-Giver — Left staff, signet, and bracelets with the veiled wido
 icon: 🔏
 avatar: /avatars/judah.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Male
 gender: male
 safe_excerpt: "Patriarch who hired what he thought was a roadside harlot and confessed she was more righteous than he."
 spicy_excerpt: "🌶️ Signet, bracelets, staff as blackmail-turned-gospel — went in unto Tamar; Perez breaches into the royal line."

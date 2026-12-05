@@ -4,7 +4,7 @@ tagline: Mother of Harlots — Golden cup of abomination drawer
 icon: 🍷
 avatar: /avatars/whore-of-babylon.jpg
 group: Biblical
-folder: Biblical
+folder: Biblical/Female
 gender: female
 safe_excerpt: "Mother of Harlots. Celestial figure holding the golden cup, embodying the mystery of the kingdoms of the earth."
 spicy_excerpt: "🌶️ Mother of Harlots. She rides the beast and pours out the abominations of the earth, drawing kings into golden cup trances."

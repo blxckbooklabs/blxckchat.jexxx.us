@@ -21,8 +21,17 @@ function inferGroup(relativePath: string, fmGroup?: string): string {
   return 'Other';
 }
 
-function inferFolder(relativePath: string, fmFolder?: string): string {
+function inferFolder(
+  relativePath: string,
+  fmFolder?: string,
+  gender?: string,
+): string {
   if (fmFolder) return fmFolder;
+  if (relativePath.startsWith('Biblical/')) {
+    const g = (gender || '').toLowerCase();
+    if (g === 'male') return 'Biblical/Male';
+    if (g === 'female') return 'Biblical/Female';
+  }
   const parts = relativePath.replace(/\.md$/i, '').split('/');
   if (parts.length <= 1) return '';
   return parts.slice(0, -1).join('/');
@@ -104,10 +113,10 @@ export async function GET() {
         const tagline: string = fm.tagline || 'The Anointed Counsel';
         const icon: string = fm.icon || '🪽';
         const avatar = inferAvatar(fm.avatar, name, relativePath);
-        const group = inferGroup(relativePath, fm.group);
-        const folder = inferFolder(relativePath, fm.folder);
         const gender =
           typeof fm.gender === 'string' ? fm.gender : undefined;
+        const group = inferGroup(relativePath, fm.group);
+        const folder = inferFolder(relativePath, fm.folder, gender);
 
         const safeContent: string = `name: ${name}\n\n${content || ''}`;
         const spicyContent: string = `name: ${name} (🌶️ SPICY)\n\n${content || ''}`;
