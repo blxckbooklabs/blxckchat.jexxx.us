@@ -58,61 +58,61 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider
-      appearance={{
-        variables: {
-          colorPrimary: '#ec4899',
-        },
-        baseTheme: undefined, // Handled dynamically if needed, but defaults to dark usually for JEXXXUS
-      }}
-    >
-      <html lang="en" className="dark" suppressHydrationWarning>
-        <head>
-        {process.env.NEXT_PUBLIC_GTAG_ID && (
-          <>
-            <script
-              async
-              src={`https://www.googletagmanager.com/gtag/js?id=${process.env.NEXT_PUBLIC_GTAG_ID}`}
-            />
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `window.dataLayer = window.dataLayer || [];
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <head>
+      {process.env.NEXT_PUBLIC_GTAG_ID && (
+        <>
+          <script
+            async
+            src={`https://www.googletagmanager.com/gtag/js?id=${process.env.NEXT_PUBLIC_GTAG_ID}`}
+          />
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
 gtag('config', '${process.env.NEXT_PUBLIC_GTAG_ID}');`,
-              }}
-            />
-          </>
-        )}
-
-          {/* Structured Data */}
-          <JsonLd data={generateOrganizationSchema()} />
-          <JsonLd data={generateFAQSchema()} />
-          
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link
-            rel="preconnect"
-            href="https://fonts.gstatic.com"
-            crossOrigin="anonymous"
+            }}
           />
-          <link
-            href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Pinyon+Script&family=Syncopate:wght@700&family=VT323&display=swap"
-            rel="stylesheet"
-          />
+        </>
+      )}
 
-          {process.env.NEXT_PUBLIC_CLARITY_ID && (
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `(function(c,l,a,r,i,t,y){
+        {/* Structured Data */}
+        <JsonLd data={generateOrganizationSchema()} />
+        <JsonLd data={generateFAQSchema()} />
+        
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Pinyon+Script&family=Syncopate:wght@700&family=VT323&display=swap"
+          rel="stylesheet"
+        />
+
+        {process.env.NEXT_PUBLIC_CLARITY_ID && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(c,l,a,r,i,t,y){
             c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
             t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i+"?ref=bwt";
             y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
         })(window, document, "clarity", "script", "${process.env.NEXT_PUBLIC_CLARITY_ID}");`,
-              }}
-            />
-          )}
-        </head>
-        <body className="font-sans antialiased min-h-screen bg-background text-foreground">
+            }}
+          />
+        )}
+      </head>
+      <body className="font-sans antialiased min-h-screen bg-background text-foreground">
+        <ClerkProvider
+          afterSignOutUrl="/"
+          appearance={{
+            variables: {
+              colorPrimary: '#ec4899',
+            },
+          }}
+        >
           <PresenceBeacon />
           <KingdomThemeSync />
 
@@ -134,8 +134,8 @@ gtag('config', '${process.env.NEXT_PUBLIC_GTAG_ID}');`,
           </div>
           <EmpireToastHost />
           <Analytics />
-        </body>
-      </html>
-    </ClerkProvider>
+        </ClerkProvider>
+      </body>
+    </html>
   );
 }
