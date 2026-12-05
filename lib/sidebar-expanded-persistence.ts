@@ -3,12 +3,23 @@ export type SidebarExpandedState = {
   projectIds: string[];
 };
 
-/** On load/refresh: Biblical open so Male/Female rows are visible; Agents always start collapsed. */
-export const DEFAULT_DIVINITY_FOLDERS = ["Biblical"] as const;
+/** On load/refresh: Biblical + Male/Female open; Agents always start collapsed. */
+export const DEFAULT_DIVINITY_FOLDERS = [
+  "Biblical",
+  "Biblical/Male",
+  "Biblical/Female",
+] as const;
 
 /** Agents (+ subfolders) never restore expanded across a full page refresh. */
 export function stripAgentsDivinityFolders(keys: string[]): string[] {
   return keys.filter((k) => k !== "Agents" && !k.startsWith("Agents/"));
+}
+
+/** Ensure Biblical nest is expanded after hydrate (Male/Female visible). */
+export function withBiblicalFoldersExpanded(keys: string[]): string[] {
+  const next = new Set(stripAgentsDivinityFolders(keys));
+  for (const k of DEFAULT_DIVINITY_FOLDERS) next.add(k);
+  return [...next];
 }
 
 export function sidebarExpandedStorageKey(userId: string): string {

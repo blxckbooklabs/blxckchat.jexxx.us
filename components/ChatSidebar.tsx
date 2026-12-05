@@ -7,7 +7,7 @@ import { useAuth, useClerk } from "@/lib/auth-client";
 import {
   DEFAULT_DIVINITY_FOLDERS,
   loadSidebarExpanded,
-  stripAgentsDivinityFolders,
+  withBiblicalFoldersExpanded,
   saveSidebarExpanded,
 } from "@/lib/sidebar-expanded-persistence";
 import { useChatStore, type PersonaPreset } from "@/store/useChatStore";
@@ -346,17 +346,16 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
 
   useEffect(() => {
     if (!userId) {
-      // Signed-out refresh: Agents stay collapsed; Biblical open for Male/Female rows.
+      // Signed-out refresh: Agents collapsed; Biblical + Male/Female expanded.
       setExpandedDivinityFolders(new Set(DEFAULT_DIVINITY_FOLDERS));
       setExpandedStateHydrated(true);
       return;
     }
     const saved = loadSidebarExpanded(userId);
     if (saved) {
-      // Restore non-Agents folders; Agents (+ subfolders) always start collapsed on refresh.
-      const divinityFolders = stripAgentsDivinityFolders(saved.divinityFolders);
+      // Agents collapsed; Biblical nest always re-expanded on refresh.
       setExpandedDivinityFolders(
-        new Set(divinityFolders.length ? divinityFolders : DEFAULT_DIVINITY_FOLDERS),
+        new Set(withBiblicalFoldersExpanded(saved.divinityFolders)),
       );
       setExpandedProjects(new Set(saved.projectIds));
     } else {
