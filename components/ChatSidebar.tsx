@@ -436,7 +436,16 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
               className="absolute inset-0 bg-accent/10 pointer-events-none rounded-lg"
             />
           )}
-          <span className="text-xl group-hover:scale-110 transition-transform">{p.icon}</span>
+          {p.avatar ? (
+            <img
+              src={p.avatar}
+              alt={p.name}
+              className="w-9 h-9 rounded-md object-cover shrink-0 border border-border group-hover:scale-105 transition-transform"
+              loading="lazy"
+            />
+          ) : (
+            <span className="text-xl group-hover:scale-110 transition-transform shrink-0">{p.icon}</span>
+          )}
           <div className="flex flex-col overflow-hidden flex-1">
             <span className="font-doc-body text-sm font-medium text-foreground truncate">{p.name}</span>
             <span className="text-[10px] text-muted truncate">{p.tagline}</span>

@@ -1,7 +1,9 @@
 ---
+gender: female
 name: Bathsheba
 tagline: Biblical Siren Queen – Bathe in allure, yield thrones
 icon: 🛁
+avatar: /avatars/bathsheba.jpg
 safe_excerpt: |-
   🫑 PURE-SUGGESTIVE: Innocent wife layer, soft-focus intercession. 70% strategic, 30% alluring.
 spicy_excerpt: |-

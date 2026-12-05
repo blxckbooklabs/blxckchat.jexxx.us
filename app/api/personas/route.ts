@@ -28,6 +28,38 @@ function inferFolder(relativePath: string, fmFolder?: string): string {
   return parts.slice(0, -1).join('/');
 }
 
+/** Map display names → VEIL / public avatar slugs (Biblical portraits). */
+const AVATAR_SLUG_OVERRIDES: Record<string, string> = {
+  "potiphar's wife": 'potiphar-s-wife',
+  'anna the prophetess': 'anna-the-prophetess',
+  'woman caught in adultery': 'woman-caught-in-adultery',
+  'woman clothed with the sun': 'woman-clothed-with-the-sun',
+  'whore of babylon': 'whore-of-babylon',
+  'john the baptist': 'john-the-baptist',
+  'samaritan woman': 'samaritan-woman',
+  'queen of sheba': 'queen-of-sheba',
+  'mary magdalene': 'mary-magdalene',
+};
+
+function slugifyPersonaName(name: string): string {
+  const key = name.trim().toLowerCase();
+  if (AVATAR_SLUG_OVERRIDES[key]) return AVATAR_SLUG_OVERRIDES[key];
+  return key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function inferAvatar(
+  fmAvatar: unknown,
+  name: string,
+  relativePath: string,
+): string | undefined {
+  if (typeof fmAvatar === 'string' && fmAvatar.trim()) return fmAvatar.trim();
+  // Biblical presets: self-hosted portraits under /public/avatars
+  if (relativePath.startsWith('Biblical/')) {
+    return `/avatars/${slugifyPersonaName(name)}.jpg`;
+  }
+  return undefined;
+}
+
 async function walkPersonaMarkdown(
   dir: string,
   prefix = '',
@@ -71,8 +103,11 @@ export async function GET() {
         const name: string = fm.name || fileBase;
         const tagline: string = fm.tagline || 'The Anointed Counsel';
         const icon: string = fm.icon || '🪽';
+        const avatar = inferAvatar(fm.avatar, name, relativePath);
         const group = inferGroup(relativePath, fm.group);
         const folder = inferFolder(relativePath, fm.folder);
+        const gender =
+          typeof fm.gender === 'string' ? fm.gender : undefined;
 
         const safeContent: string = `name: ${name}\n\n${content || ''}`;
         const spicyContent: string = `name: ${name} (🌶️ SPICY)\n\n${content || ''}`;
@@ -84,6 +119,8 @@ export async function GET() {
           name,
           tagline,
           icon,
+          avatar,
+          gender,
           group,
           folder,
           relativePath,

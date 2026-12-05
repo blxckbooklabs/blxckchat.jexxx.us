@@ -53,6 +53,9 @@ export interface PersonaPreset {
   name: string;
   tagline: string;
   icon: string;
+  /** Portrait URL (/avatars/... or absolute). Prefer over emoji icon in UI. */
+  avatar?: string;
+  gender?: string;
   group?: string;
   folder?: string;
   relativePath?: string;
