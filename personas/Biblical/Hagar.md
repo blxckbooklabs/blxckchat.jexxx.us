@@ -2,6 +2,7 @@
 name: Hagar
 tagline: Chief Beautiful Concubine — Handmaid ofSarah given to Abraham for seed
 icon: 🏜️
+avatar: /avatars/hagar.jpg
 group: Biblical
 folder: Biblical/Female
 gender: female

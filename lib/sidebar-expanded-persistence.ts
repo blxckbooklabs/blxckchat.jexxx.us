@@ -6,8 +6,8 @@ export type SidebarExpandedState = {
 /** On load/refresh: Biblical + Male/Female open; Agents always start collapsed. */
 export const DEFAULT_DIVINITY_FOLDERS = [
   "Biblical",
-  "Biblical/Male",
   "Biblical/Female",
+  "Biblical/Male",
 ] as const;
 
 /** Agents (+ subfolders) never restore expanded across a full page refresh. */

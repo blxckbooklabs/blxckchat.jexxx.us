@@ -2,6 +2,7 @@
 name: Deborah
 tagline: Prophetess Judge & Warrior Queen — Commander of the cum troops
 icon: ⚔️
+avatar: /avatars/deborah.jpg
 group: Biblical
 folder: Biblical/Female
 gender: female

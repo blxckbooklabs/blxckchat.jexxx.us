@@ -736,16 +736,6 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
                 {expandedDivinityFolders.has('Biblical') && (
                   <div className="ml-3 border-l border-border/40 pl-2 flex flex-col gap-1">
                     <button
-                      onClick={() => toggleDivinityFolder('Biblical/Male')}
-                      className="flex items-center gap-2 px-2 py-1 text-[10px] font-semibold text-muted hover:text-foreground"
-                    >
-                      <ChevronDown className={`w-3 h-3 transition-transform ${expandedDivinityFolders.has('Biblical/Male') ? '' : '-rotate-90'}`} />
-                      Male
-                    </button>
-                    {expandedDivinityFolders.has('Biblical/Male') &&
-                      biblicalMalePersonas.map(renderPersonaButton)}
-
-                    <button
                       onClick={() => toggleDivinityFolder('Biblical/Female')}
                       className="flex items-center gap-2 px-2 py-1 text-[10px] font-semibold text-muted hover:text-foreground"
                     >
@@ -754,6 +744,16 @@ export default function ChatSidebar({ isOpen, setIsOpen, onOpenProjectSettings }
                     </button>
                     {expandedDivinityFolders.has('Biblical/Female') &&
                       [...biblicalFemalePersonas, ...biblicalUnsorted].map(renderPersonaButton)}
+
+                    <button
+                      onClick={() => toggleDivinityFolder('Biblical/Male')}
+                      className="flex items-center gap-2 px-2 py-1 text-[10px] font-semibold text-muted hover:text-foreground"
+                    >
+                      <ChevronDown className={`w-3 h-3 transition-transform ${expandedDivinityFolders.has('Biblical/Male') ? '' : '-rotate-90'}`} />
+                      Male
+                    </button>
+                    {expandedDivinityFolders.has('Biblical/Male') &&
+                      biblicalMalePersonas.map(renderPersonaButton)}
                   </div>
                 )}
 
