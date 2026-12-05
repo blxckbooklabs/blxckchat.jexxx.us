@@ -247,6 +247,17 @@ export default function ChatInterface() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isProjectSettingsOpen, setIsProjectSettingsOpen] = useState(false);
   const [projectSettingsId, setProjectSettingsId] = useState<string | null>(null);
+  // Escape closes whichever settings dialog is open.
+  useEffect(() => {
+    if (!showSettings && !isProjectSettingsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setShowSettings(false);
+      setIsProjectSettingsOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showSettings, isProjectSettingsOpen]);
   const [isSpicy, setIsSpicy] = useState(true);
   const [previewingProjectVoice, setPreviewingProjectVoice] = useState(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
@@ -1643,7 +1654,12 @@ const [globalContext, setGlobalContext] = useState("");
         {/* Project Settings Modal */}
         <AnimatePresence>
           {isProjectSettingsOpen && projectSettingsId && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Project settings"
+              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            >
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -1793,6 +1809,9 @@ const [globalContext, setGlobalContext] = useState("");
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Settings"
               className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
               onClick={() => setShowSettings(false)}
             >

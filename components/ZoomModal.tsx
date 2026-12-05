@@ -27,6 +27,9 @@ export function ZoomModal({ url, name, isOpen, onClose }: ZoomModalProps) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={name ? `Zoomed image: ${name}` : "Zoomed image"}
           className="fixed inset-0 z-[300] flex items-center justify-center bg-black/90 backdrop-blur-md p-4 md:p-10"
           onClick={onClose}
         >
