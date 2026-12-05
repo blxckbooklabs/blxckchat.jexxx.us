@@ -10,6 +10,7 @@ import {
   generateFAQSchema,
 } from "@/lib/metadata.config";
 import { KingdomThemeSync } from "@/components/KingdomThemeSync";
+import { PresenceBeacon } from "@/components/PresenceBeacon";
 import { ShootingStars } from "@/components/ShootingStars";
 import { EmpireToastHost } from "@/components/EmpireToastHost";
 
@@ -112,6 +113,7 @@ gtag('config', '${process.env.NEXT_PUBLIC_GTAG_ID}');`,
           )}
         </head>
         <body className="font-sans antialiased min-h-screen bg-background text-foreground">
+          <PresenceBeacon />
           <KingdomThemeSync />
 
           <div className="relative min-h-screen bg-background isolate flex flex-col">
