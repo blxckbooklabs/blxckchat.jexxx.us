@@ -17,7 +17,6 @@ export function AuthButton() {
     return (
       <UserButton 
         userProfileMode="modal"
-        afterSignOutUrl="/"
         appearance={{
           elements: {
             userButtonAvatarBox: "w-8 h-8 rounded-full ring-2 ring-accent/50",
