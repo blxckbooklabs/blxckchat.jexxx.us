@@ -9,8 +9,12 @@ export type JexxxusPlan = "free" | "devotee";
 
 export const DEVOTEE_PRICE_USD = 27;
 
+/**
+ * Keep in sync with tv usePremiumStatus + dxsh chat-limits.
+ * Canonical stack-wide signal: Clerk publicMetadata.plan = "devotee".
+ */
 const DEVOTEE_BETA_TESTER_USER_IDS = new Set([
-  "user_3MtguWd5QBmJmlfMrlXFsfiwptn",
+  "user_3MtguWd5QBmJmlfMrlXFsfiwptn", // Justine Morris
 ]);
 
 const GRANDFATHERED_PLANS = new Set([
