@@ -33,6 +33,7 @@ Owned by the JEXXXUS Ecosystem team (Supreme Authority).
 - Refer to the global `AGENTS.md` in the root repository for all spelling rules and branding constraints (e.g. `JEXXXUS`, `BLXCKBOOK`, `wing6` lowercase).
 - Master style hub: Obsidian `JEXXXUS/08-branding/JEXXXUS Style Guide Index.md`
 - **Auto-Git Policy (binding)**: After every work session, update Obsidian docs in `jexxx.us-obsidian/` and push ALL touched repositories to GitHub.
+- **Dependency Auto-Update Policy (binding, hyper-secure)**: Fail-closed patch/minor within existing ranges only (no majors, no `audit fix --force`, no new direct deps, no major-forcing overrides; lockfile diff-gate + typecheck required). See `jexxx.us-obsidian/JEXXXUS/00-root/Dependency-Auto-Update-Policy.md`.
 
 ## 5. Verification
 
