@@ -63,52 +63,20 @@ export async function connectContactBack(session, actorUserId, actorName, actorA
     if (alreadyLinked) {
         return { ok: false, message: `Already connected with ${actorName} — no action taken.` };
     }
-    const existingUnlinked = rows.find((r) => !r.linked_ecosystem_id && normalizeName(String(r.name ?? "")) === normalizeName(actorName));
-    if (existingUnlinked) {
-        const { error } = await contactsSchema.client
-            .from("contacts")
-            .update({
-            linked_ecosystem_id: actorUserId,
-            photo: actorAvatarUrl || existingUnlinked.photo,
-            visibility: "ecosystem",
-        })
-            .eq("id", existingUnlinked.id)
-            .eq("user_id", contactsSchema.effectiveUserId);
-        if (error) {
-            return { ok: false, message: `Failed to merge into existing contact: ${error.message}` };
-        }
-    }
-    else {
-        const { error } = await contactsSchema.client.from("contacts").insert({
-            user_id: contactsSchema.effectiveUserId,
-            name: actorName,
-            photo: actorAvatarUrl || null,
-            notes: "",
-            tags: [],
-            is_discoverable: false,
-            linked_ecosystem_id: actorUserId,
-            visibility: "ecosystem",
-            relationship_status: null,
-        });
-        if (error) {
-            return { ok: false, message: `Failed to add contact: ${error.message}` };
-        }
-    }
-    // Best-effort: snap back any points archived by a prior cancel_relationship.
-    await publicSchema.client.rpc("restore_relationship", { p_contact_user_id: actorUserId });
-    // Notify the other user that this connection is now mutual.
-    await publicSchema.client.from("contact_notifications").insert({
+    // A connection is a request the other person must accept. Nothing is linked here.
+    const { error } = await publicSchema.client.from("connection_requests").insert({
+        requester_user_id: contactsSchema.effectiveUserId,
         recipient_user_id: actorUserId,
-        actor_user_id: contactsSchema.effectiveUserId,
-        actor_name: session.creds.fullName || session.creds.email,
-        actor_avatar_url: session.creds.imageUrl ?? null,
+        status: "pending",
     });
-    const mergedNote = existingUnlinked
-        ? ` (merged into your existing contact "${existingUnlinked.name}")`
-        : "";
+    if (error && error.code !== "23505") {
+        return { ok: false, message: `Failed to send request: ${error.message}` };
+    }
     return {
         ok: true,
-        message: `Connected back with ${actorName}${mergedNote} — they'll see you've added them too.`,
+        message: error
+            ? `Your request to ${actorName} is already pending.`
+            : `Request sent to ${actorName}. You connect once they accept.`,
     };
 }
 /** Current relationship tier + points for the signed-in user and a Clerk-linked contact. */

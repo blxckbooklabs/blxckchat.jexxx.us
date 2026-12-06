@@ -224,6 +224,7 @@ export function formatAuthStatusLines(creds) {
             "JEXXXUS account: not signed in",
             "Run /auth login or: jexxxus auth login",
             "Gateway: secure.jexxx.us (device authorization)",
+            "End users need no Supabase or Clerk secret keys — only this login.",
         ];
     }
     const expiryMinutes = getTokenExpiryMinutes(creds);
@@ -241,6 +242,7 @@ export function formatAuthStatusLines(creds) {
         creds.imageUrl ? `Profile image: ${creds.imageUrl}` : null,
         `Token: ${expiryLabel}`,
         `Last refreshed: ${new Date(creds.refreshedAt).toLocaleString()}`,
+        "Vault: Clerk JWT + public MAMAbase (RLS) — no local Supabase keys required",
     ].filter((line) => Boolean(line));
     return lines;
 }
@@ -379,14 +381,22 @@ export function logDebug(message) {
  * Interactive readline prompt for y/n confirmation
  */
 export async function promptYesNo(question) {
+    // Without a terminal there is nobody to answer, and waiting would hang. Answer "no", and say why.
+    if (!process.stdin.isTTY) {
+        console.log(`${question}\nThis needs a terminal to confirm, so the answer is no.`);
+        return false;
+    }
     const rl = readline.createInterface({
         input: process.stdin,
         output: process.stdout,
     });
     return new Promise((resolve) => {
+        // Ctrl+D or a closed input counts as "no".
+        rl.on("close", () => resolve(false));
         rl.question(chalk.cyan(`${question} (y/N): `), (answer) => {
             rl.close();
-            resolve(answer.toLowerCase() === "y");
+            const normalized = answer.trim().toLowerCase();
+            resolve(normalized === "y" || normalized === "yes");
         });
     });
 }

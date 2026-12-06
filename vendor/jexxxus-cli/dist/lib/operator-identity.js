@@ -70,8 +70,15 @@ export async function buildOperatorIdentityContext(session) {
     if (creds.imageUrl) {
         profileLines.push(`Profile image URL: ${creds.imageUrl}`);
     }
+    const vaultMode = session.mode === "api"
+        ? "Vault mode: API gateway (https://api.jexxx.us) with this Clerk session — no local Supabase keys required."
+        : session.blxckbook
+            ? "Vault mode: direct MAMAbase RLS with this Clerk JWT (public anon key + user token). End users need no .env."
+            : "Vault mode: resolving via https://api.jexxx.us with this Clerk session.";
     const accessLines = [
+        vaultMode,
         "Access scope (default): RLS-scoped to this Clerk user only — BLXCKBOOK (api.contacts, journal, timeline), NXT (public.vessels, contact_events), and private JEXXXUS | TV playlists (api.playlists).",
+        "End-user sessions never need SUPABASE_KEY or operator .env — only `jexxxus auth login`. Prefer account_query for vault answers; do not claim the vault is unavailable when signed in.",
         "Cybersecurity default: never infer or fabricate another user's private vault or playlist data. Other users' BLXCKBOOK/NXT entries saved about this operator are not visible unless explicitly shared via RLS.",
     ];
     if (session.isSuperAdmin) {
@@ -132,9 +139,13 @@ export function buildOfflineOperatorIdentityContext(creds) {
         "## Signed-in operator context (limited)",
         `Signed-in operator: ${formatCredentialsDisplayName(creds)}`,
         `Clerk user ID: ${creds.userId}`,
+        "Vault access uses your Clerk session against MAMAbase RLS and/or https://api.jexxx.us — no local Supabase keys required for end users.",
+        "Still call account_query for live vault data; do not refuse vault access while signed in.",
         superAdmin
-            ? "Super-admin Clerk ID recognized; connected via JEXXXUS | API (load SUPABASE_KEY in .env only for local cross-user elevation)."
-            : "Vault access routes through https://api.jexxx.us using your Clerk session (no local Supabase keys required).",
-    ].join("\n");
+            ? "Super-admin Clerk ID recognized (load SUPABASE_KEY in .env only for local cross-user elevation)."
+            : "",
+    ]
+        .filter(Boolean)
+        .join("\n");
 }
 //# sourceMappingURL=operator-identity.js.map

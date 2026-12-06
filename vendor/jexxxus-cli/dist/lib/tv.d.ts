@@ -69,6 +69,34 @@ export declare function getTvVideo(slugOrQuery: string): Promise<TvVideo | null>
 export declare function getTvVideoMeta(slugOrQuery: string): Promise<TvVideoMeta | null>;
 /** List distinct categories across the catalog. */
 export declare function listTvCategories(videos: TvVideoMeta[]): string[];
+export interface TvTranscriptResult {
+    slug: string;
+    title: string;
+    channel: string;
+    watchUrl: string;
+    vttUrl: string;
+    srtUrl: string;
+    apiUrl: string;
+    cueCount: number;
+    plainText: string;
+    source: "remote-api" | "remote-vtt" | "local-vtt";
+}
+export interface TvTranscriptIndexItem {
+    slug: string;
+    title: string;
+    channel: string;
+    watchUrl: string;
+    vttUrl: string;
+    srtUrl: string;
+    apiUrl: string;
+}
+/**
+ * Fetch the public transcript for a JEXXXUS | TV video (host-locked to tv.jexxx.us).
+ * Prefers live `/api/v1/transcript?slug=...` → `/transcripts/{slug}.vtt`, with local fallback.
+ */
+export declare function getTvTranscript(slugOrQuery: string, baseUrl?: string): Promise<TvTranscriptResult | null>;
+/** List all JEXXXUS | TV videos that currently have public transcripts available. */
+export declare function listTvTranscripts(baseUrl?: string): Promise<TvTranscriptIndexItem[]>;
 /** Reset remote cache — for tests only. */
 export declare function resetTvRemoteCacheForTests(): void;
 //# sourceMappingURL=tv.d.ts.map

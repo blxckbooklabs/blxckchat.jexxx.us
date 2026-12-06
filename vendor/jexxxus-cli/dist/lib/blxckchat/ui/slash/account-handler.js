@@ -21,13 +21,17 @@ export async function handleAccount(args) {
                 handled: true,
                 messages: [
                     resolved.reason === "not_signed_in"
-                        ? "Vault: not available (not signed in)"
-                        : "Signed in but vault client unavailable:",
+                        ? "Vault: not available (not signed in). Run /auth login."
+                        : "Signed in, but the vault session could not start:",
                     resolved.message,
+                    "End users need no Supabase keys — try /auth refresh or /auth login again.",
                 ],
             };
         }
         const session = resolved.session;
+        const modeLabel = session.mode === "api"
+            ? "via https://api.jexxx.us"
+            : "via MAMAbase RLS (Clerk JWT)";
         try {
             const summary = await fetchAccountSummary(session);
             const bb = summary.blxckbook;
@@ -40,19 +44,27 @@ export async function handleAccount(args) {
                 messages: [
                     ...formatAuthStatusLines(creds),
                     "",
-                    "Vault summary (RLS-scoped):",
+                    `Vault summary (RLS-scoped ${modeLabel}):`,
                     `BLXCKBOOK — ${bb.contacts} contacts, ${bb.journalEntries} journals, ${bb.timelineEvents} timeline events`,
                     dist ? `  Status mix: ${dist}` : "  Status mix: (empty)",
                     `NXT — ${nxt.profiles} profiles, ${nxt.events} logged events`,
+                    `JEXXXUS | TV — ${summary.tv.playlists} playlist(s), ${summary.tv.savedVideos} saved video(s)`,
                     "",
-                    "Ask in chat: list my contacts · my journal · who am I dating",
+                    "Ask in chat: list my contacts · my journal · who am I dating · account summary",
                     "Export: /account export blxckbook · /account export nxt · /account export all",
                 ],
             };
         }
         catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
-            return { handled: true, messages: [`Vault fetch failed: ${msg}`] };
+            return {
+                handled: true,
+                messages: [
+                    `Vault fetch failed: ${msg}`,
+                    "You are signed in. Try /auth refresh, then /account status again.",
+                    "No Clerk/Supabase secret keys are required for end-user vault access.",
+                ],
+            };
         }
     }
     if (sub === "export" || sub.startsWith("export ")) {

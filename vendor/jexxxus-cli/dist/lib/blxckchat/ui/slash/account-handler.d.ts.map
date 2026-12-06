@@ -1,1 +1,1 @@
-{"version":3,"file":"account-handler.d.ts","sourceRoot":"","sources":["../../../../../src/lib/blxckchat/ui/slash/account-handler.ts"],"names":[],"mappings":"AAIA,OAAO,KAAK,EAAE,WAAW,EAAE,MAAM,cAAc,CAAC;AAEhD,wBAAsB,aAAa,CAAC,IAAI,EAAE,MAAM,GAAG,OAAO,CAAC,WAAW,CAAC,CAoFtE"}
+{"version":3,"file":"account-handler.d.ts","sourceRoot":"","sources":["../../../../../src/lib/blxckchat/ui/slash/account-handler.ts"],"names":[],"mappings":"AAIA,OAAO,KAAK,EAAE,WAAW,EAAE,MAAM,cAAc,CAAC;AAEhD,wBAAsB,aAAa,CAAC,IAAI,EAAE,MAAM,GAAG,OAAO,CAAC,WAAW,CAAC,CAiGtE"}

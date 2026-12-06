@@ -47,7 +47,7 @@ async function accountApiFetch(session, path, init) {
     catch (err) {
         const detail = err instanceof Error ? err.message : String(err);
         throw new Error(`Cannot reach JEXXXUS | API at ${base} (${detail}). ` +
-            "Start the Mac API (port 8787) or set JEXXXUS_ACCOUNT_API=off for direct Supabase.");
+            "Falling back to direct MAMAbase RLS with your Clerk session when available.");
     }
     const text = await response.text();
     if (!response.ok) {

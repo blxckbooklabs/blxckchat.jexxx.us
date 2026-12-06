@@ -1,4 +1,4 @@
-import { getTvContentSourceInfo, getTvPublicEndpoints, getTvVideo, getTvVideoMeta, listTvCategories, listTvVideos, searchTvVideos, } from "../../tv.js";
+import { getTvContentSourceInfo, getTvPublicEndpoints, getTvTranscript, getTvVideo, getTvVideoMeta, listTvCategories, listTvTranscripts, listTvVideos, searchTvVideos, } from "../../tv.js";
 import { recommendTvVideos } from "../../tv-algorithm.js";
 import { formatTvDiscover, formatTvVideoFull, formatTvVideoList, formatTvVideoMeta, } from "./tv-format.js";
 function resolveTvAction(raw) {
@@ -13,22 +13,28 @@ function resolveTvAction(raw) {
         return "meta";
     if (action === "discover" || action === "feed" || action === "rss")
         return "discover";
+    if (action === "transcript" || action === "captions" || action === "subtitles")
+        return "transcript";
+    if (action === "transcripts" || action === "list_transcripts")
+        return "transcripts";
     return null;
 }
 /**
  * Read-only access to public JEXXXUS | TV videos on tv.jexxx.us — titles,
- * descriptions, canonical watch URLs, and AEO discovery endpoints. Does not
- * expose stream/embed URLs, Supabase, or internal operator documentation.
+ * descriptions, spoken transcripts, canonical watch URLs, and AEO discovery endpoints.
+ * Does not expose stream/embed URLs, Supabase, or internal operator documentation.
  */
 export const tvTool = {
     name: "tv_query",
-    description: "Query public JEXXXUS | TV videos on tv.jexxx.us (official videos.json or public llms-full/RSS only). " +
-        "Use for watch recommendations and anything on TV — channels/series/tags like 'Forgive Me Father', " +
+    description: "Query public JEXXXUS | TV videos and spoken transcripts on tv.jexxx.us (official videos.json, /api/v1/transcript, or public llms-full/RSS only). " +
+        "Use for watch recommendations, spoken dialogue/transcripts, and anything on TV — channels/series/tags like 'Forgive Me Father', " +
         "'Mormon Girlz', 'Deviante', category names (Nuns, Pastor/Priest), or video titles. " +
         "action=list — titles+watch URLs (default limit 10; includes RSS/sitemap links in footer). " +
         "action=search — find by title, channel, tag, category, or description. " +
         "action=get — full video description (requires slug). " +
         "action=meta — canonical URL + SEO (requires slug). " +
+        "action=transcript — fetch full spoken WebVTT/plain-text transcript for a video (requires slug or query). " +
+        "action=transcripts — list all JEXXXUS | TV videos that currently have transcripts available. " +
         "action=discover — feed/sitemap/llms endpoints only (skip if list already answered). " +
         "Never call discover and list for the same user question.",
     parameters: {
@@ -36,20 +42,20 @@ export const tvTool = {
         properties: {
             action: {
                 type: "string",
-                enum: ["list", "get", "search", "meta", "discover"],
+                enum: ["list", "get", "search", "meta", "discover", "transcript", "transcripts"],
                 description: "Which TV lookup to perform",
             },
             slug: {
                 type: "string",
-                description: "Video slug from list/search (required for get/meta)",
+                description: "Video slug from list/search (required for get/meta/transcript)",
             },
             query: {
                 type: "string",
-                description: "Search text (search), category name, or title/slug alias for get/meta",
+                description: "Search text (search), category name, or title/slug alias for get/meta/transcript",
             },
             limit: {
                 type: "number",
-                description: "Max results for list/search (default 10, max 25)",
+                description: "Max results for list/search/transcripts (default 10, max 25)",
             },
         },
         required: ["action"],
@@ -113,6 +119,40 @@ export const tvTool = {
                 if (!video)
                     return `No JEXXXUS | TV video found matching "${key}".`;
                 return formatTvVideoFull(video);
+            }
+            case "transcript": {
+                const key = slug || query;
+                if (!key) {
+                    return ("Error: 'slug' or 'query' is required for transcript. " +
+                        "Run action=search or action=transcripts first, then pass the video slug.");
+                }
+                const tr = await getTvTranscript(key);
+                if (!tr) {
+                    return `No transcript is available yet for "${key}" on JEXXXUS | TV. Run action=transcripts to see videos with transcripts.`;
+                }
+                const maxChars = 12000;
+                const body = tr.plainText.length > maxChars
+                    ? `${tr.plainText.slice(0, maxChars)}\n\n...(truncated — full VTT at ${tr.vttUrl})`
+                    : tr.plainText;
+                return [
+                    `# Transcript: ${tr.title}`,
+                    `Watch: ${tr.watchUrl}`,
+                    `WebVTT: ${tr.vttUrl}`,
+                    `SRT: ${tr.srtUrl}`,
+                    `API: ${tr.apiUrl}`,
+                    `Cues: ${tr.cueCount} | Source: ${tr.source}`,
+                    "",
+                    body,
+                ].join("\n");
+            }
+            case "transcripts": {
+                const items = await listTvTranscripts();
+                if (items.length === 0) {
+                    return "No JEXXXUS | TV video transcripts are published yet.";
+                }
+                const shown = items.slice(0, limit);
+                const lines = shown.map((item, i) => `${i + 1}. ${item.title}${item.channel ? ` (${item.channel})` : ""}\n   Watch: ${item.watchUrl}\n   VTT: ${item.vttUrl}\n   SRT: ${item.srtUrl}`);
+                return `JEXXXUS | TV transcripts (${items.length} available, showing ${shown.length}):\n\n${lines.join("\n\n")}`;
             }
             default:
                 return `Error: unsupported action "${action}".`;

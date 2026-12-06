@@ -155,7 +155,7 @@ export async function executeAccountQuery(session, args) {
                 return `Could not read your Self-Contact Card: ${error.message}`;
             }
             if (!card) {
-                return "You haven't created your Personal BLXCKBOOK Card yet. Open My Profile in BLXCKBOOK (https://dxsh.blxckbook.jexxx.us/#profile) or NXT (https://dxsh.nxt.jexxx.us/profile) to set it up.";
+                return "You haven't created your Personal BLXCKBOOK Card yet. Open My Profile in BLXCKBOOK (https://dxsh.blxckbook.jexxx.us/#my-profile) or NXT (https://dxsh.nxt.jexxx.us/profile) to set it up.";
             }
             const { data: grantRows } = await nxtVault.client
                 .from("self_card_field_grants")
@@ -321,7 +321,7 @@ export async function executeAccountQuery(session, args) {
                 `Email: ${contact.email ?? "(none)"}`,
                 `Tags: ${contact.tags.length ? contact.tags.join(", ") : "(none)"}`,
                 `Last active: ${contact.lastActive}`,
-                `Open in BLXCKBOOK: https://dxsh.blxckbook.jexxx.us/#contacts/${contact.id}`,
+                `Open in BLXCKBOOK: https://dxsh.blxckbook.jexxx.us/#connections/${contact.id}`,
                 `Open in NXT: https://dxsh.nxt.jexxx.us/contacts/${contact.id}`,
                 `Master Context Vault:\n${vaultText}${markdownFilesSection}${callTranscriptSection}`,
             ].join("\n");

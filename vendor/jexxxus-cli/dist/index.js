@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import chalk from "chalk";
+// NO_COLOR (https://no-color.org) turns off colour everywhere, so output stays readable with a screen reader or in a plain log.
+if (process.env.NO_COLOR)
+    chalk.level = 0;
 import figlet from "figlet";
 import gradient from "gradient-string";
 import * as fs from "fs";
@@ -163,13 +166,15 @@ authCmd
 });
 authCmd
     .command("status")
-    .description("Show current authentication status")
-    .action(() => {
+    .description("Show current authentication and vault access status")
+    .action(async () => {
     try {
         const creds = loadCredentials();
         if (!creds) {
             console.log(chalk.yellow("[AUTH] Not authenticated. Run: jexxxus auth login"));
-            process.exit(0);
+            console.log(chalk.dim("  End users need no Supabase or Clerk secret keys — only this login."));
+            // Non-zero, so scripts can tell "not signed in" apart from success.
+            process.exit(1);
         }
         const expiryMinutes = getTokenExpiryMinutes(creds);
         const expiryStatus = expiryMinutes < 0
@@ -178,10 +183,37 @@ authCmd
                 ? chalk.yellow(`${Math.floor(expiryMinutes)}m remaining`)
                 : chalk.green(`${Math.floor(expiryMinutes)}m remaining`);
         console.log(chalk.green("[AUTH] Authenticated"));
+        if (creds.fullName)
+            console.log(`  Name: ${creds.fullName}`);
         console.log(`  Email: ${creds.email}`);
+        if (creds.username)
+            console.log(`  Username: ${creds.username}`);
         console.log(`  User ID: ${creds.userId}`);
         console.log(`  Token expires: ${expiryStatus}`);
         console.log(`  Last refreshed: ${new Date(creds.refreshedAt).toLocaleString()}`);
+        const { resolveAuthenticatedAccountSession } = await import("./lib/account-data/session.js");
+        const { fetchAccountSummary } = await import("./lib/account-data/account-query.js");
+        const resolved = await resolveAuthenticatedAccountSession();
+        if (!resolved.ok) {
+            console.log(chalk.yellow(`[VAULT] Session not ready: ${resolved.message}`));
+            console.log(chalk.dim("  Try: jexxxus auth refresh   or   jexxxus auth login"));
+            process.exit(0);
+        }
+        const mode = resolved.session.mode === "api"
+            ? "API gateway (api.jexxx.us)"
+            : "MAMAbase RLS (Clerk JWT + public anon)";
+        console.log(chalk.green(`[VAULT] Ready — ${mode}`));
+        try {
+            const summary = await fetchAccountSummary(resolved.session);
+            console.log(`  BLXCKBOOK: ${summary.blxckbook.contacts} contacts, ${summary.blxckbook.journalEntries} journals, ${summary.blxckbook.timelineEvents} timeline`);
+            console.log(`  NXT: ${summary.nxt.profiles} profiles, ${summary.nxt.events} events`);
+            console.log(`  TV: ${summary.tv.playlists} playlists, ${summary.tv.savedVideos} saved videos`);
+        }
+        catch (vaultErr) {
+            const detail = vaultErr instanceof Error ? vaultErr.message : String(vaultErr);
+            console.log(chalk.yellow(`[VAULT] Signed in, but summary failed: ${detail}`));
+            console.log(chalk.dim("  End users still need no keys — refresh auth and retry."));
+        }
         process.exit(0);
     }
     catch (err) {
@@ -192,14 +224,20 @@ authCmd
 authCmd
     .command("logout")
     .description("Revoke CLI authentication (delete stored credentials)")
-    .action(async () => {
+    .option("-y, --yes", "Skip the confirmation prompt (for scripts)")
+    .action(async (opts) => {
     try {
         const creds = loadCredentials();
         if (!creds) {
             console.log(chalk.yellow("[AUTH] Not authenticated."));
             process.exit(0);
         }
-        const confirmed = await promptYesNo(chalk.yellow("Revoke authentication and delete stored credentials?"));
+        if (!opts.yes && !process.stdin.isTTY) {
+            console.error(chalk.red("[ERROR] Cannot ask for confirmation without a terminal. Re-run with --yes to skip the prompt."));
+            process.exit(1);
+        }
+        const confirmed = opts.yes ||
+            (await promptYesNo(chalk.yellow("Revoke authentication and delete stored credentials?")));
         if (!confirmed) {
             console.log(chalk.dim("Cancelled."));
             process.exit(0);

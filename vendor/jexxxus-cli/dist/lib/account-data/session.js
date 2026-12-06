@@ -97,8 +97,9 @@ export async function createAuthenticatedAccountSession() {
 export function clientForTarget(session, target) {
     const client = target === "nxt" ? session.nxt : session.blxckbook;
     if (!client) {
-        throw new Error("Direct Supabase client is not configured in this zero-key session. " +
-            "Ensure https://api.jexxx.us is reachable (or set SUPABASE_URL + SUPABASE_ANON_KEY for operator direct mode).");
+        throw new Error("Vault client unavailable. Sign in with `jexxxus auth login` — end users need no Supabase keys. " +
+            "Reads use your Clerk JWT against MAMAbase (or https://api.jexxx.us). " +
+            "If this persists, run `jexxxus auth status` or ask in chat to check connectivity.");
     }
     return client;
 }
@@ -137,8 +138,8 @@ export function resolveTvClient(session, asUserId) {
         };
     }
     if (!session.tv) {
-        throw new Error("Direct Supabase TV client is not configured in this zero-key session. " +
-            "Ensure https://api.jexxx.us is reachable (or set SUPABASE_URL + SUPABASE_ANON_KEY for operator direct mode).");
+        throw new Error("TV playlist client unavailable. Sign in with `jexxxus auth login` — end users need no Supabase keys. " +
+            "Private playlists use your Clerk JWT against MAMAbase (or https://api.jexxx.us).");
     }
     return { client: session.tv, effectiveUserId, elevated: false };
 }

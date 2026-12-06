@@ -11,6 +11,7 @@ import { shellTool } from "./shell-tool.js";
 import { addContactTool, updateContactTool, updateContactContextTool, uploadContactMarkdownTool, deleteContactTool, addJournalEntryTool, updateJournalEntryTool, deleteJournalEntryTool, manageContactEventTool, manageDateInviteTool, addTimelineEventTool, managePlaylistTool, exportVaultTool, syncExportFileTool, } from "./vault-write-tools.js";
 import { readLocalFileTool, writeLocalFileTool, editLocalFileTool, } from "./local-file-tools.js";
 import { listNotificationsTool, connectContactBackTool, getRelationshipStatusTool, markNotificationsReadTool, getPointLedgerTool, } from "./connection-tools.js";
+import { getContactMessageHistoryTool, sendContactMessageTool, getVaultAssetDetailsTool, listFeedPostsCliTool, manageOwnFeedPostCliTool, } from "./blxckbook-social-tools.js";
 export function buildToolRegistry(allowShellOrOptions = false) {
     const options = typeof allowShellOrOptions === "boolean"
         ? { allowShell: allowShellOrOptions }
@@ -30,7 +31,7 @@ export function buildToolRegistry(allowShellOrOptions = false) {
         editLocalFileTool,
     ];
     if (options.includeAccountQuery) {
-        tools.push(accountQueryTool, addContactTool, updateContactTool, updateContactContextTool, uploadContactMarkdownTool, deleteContactTool, addJournalEntryTool, updateJournalEntryTool, deleteJournalEntryTool, manageContactEventTool, manageDateInviteTool, addTimelineEventTool, managePlaylistTool, exportVaultTool, syncExportFileTool, listNotificationsTool, connectContactBackTool, getRelationshipStatusTool, markNotificationsReadTool, getPointLedgerTool);
+        tools.push(accountQueryTool, addContactTool, updateContactTool, updateContactContextTool, uploadContactMarkdownTool, deleteContactTool, addJournalEntryTool, updateJournalEntryTool, deleteJournalEntryTool, manageContactEventTool, manageDateInviteTool, addTimelineEventTool, managePlaylistTool, exportVaultTool, syncExportFileTool, listNotificationsTool, connectContactBackTool, getRelationshipStatusTool, markNotificationsReadTool, getPointLedgerTool, getContactMessageHistoryTool, sendContactMessageTool, getVaultAssetDetailsTool, listFeedPostsCliTool, manageOwnFeedPostCliTool);
     }
     if (options.allowShell) {
         tools.push(shellTool);

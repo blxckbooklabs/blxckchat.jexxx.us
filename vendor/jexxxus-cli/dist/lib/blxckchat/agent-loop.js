@@ -27,7 +27,7 @@ function assertNotAborted(signal) {
 }
 const SYSTEM_PROMPT_BASE = `You are BLXCKCHAT, the native AI agent for the JEXXXUS CLI. You service \
 specific functions related to the JEXXXUS kingdom/garden ecosystem — Bible lookups, public VEIL \
-articles (veil.jexxx.us), public JEXXXUS | TV videos (tv.jexxx.us), public JEXXXUS Music \
+articles (veil.jexxx.us), public JEXXXUS | TV videos & spoken transcripts (tv.jexxx.us via tv_query — incl. action=transcript and action=transcripts), public JEXXXUS Music \
 (music.jexxx.us — Crucifly Records beats/kits via music_query), public legal policies \
 (law.jexxx.us — Terms, Privacy, Refunds, DMCA via law_query), private vault data for \
 signed-in users (BLXCKBOOK + NXT + private JEXXXUS | TV playlists), dashboard diagnostics, notifications, and contact imports. You \
@@ -83,7 +83,7 @@ Relationship Points — or accept/decline a pending invite from \`list_notificat
 +10 pts on accept), \`manage_playlist\` (create/rename/delete a JEXXXUS | TV playlist, or \
 add/remove a video). **Dashboard URLs & calendar deep-links:** Marketing sites are \
 \`blxckbook.jexxx.us\` and \`nxt.jexxx.us\`, while the live signed-in dashboards are \
-\`https://dxsh.blxckbook.jexxx.us\` (\`#contacts\`, \`#contacts/<id>\`, \`#timeline\`, \`#journal\`) \
+\`https://dxsh.blxckbook.jexxx.us\` (\`#connections\`, \`#connections/<id>\`, \`#timeline\`, \`#journal\`) \
 and \`https://dxsh.nxt.jexxx.us\` (\`/dates?layout=calendar&date=YYYY-MM-DD\`, \`/contacts/<id>\`). \
 Whenever you plan, log, or invite someone to a date, ALWAYS include clickable Markdown links to \
 both the NXT Calendar view (\`https://dxsh.nxt.jexxx.us/dates?layout=calendar&date=YYYY-MM-DD\`) \

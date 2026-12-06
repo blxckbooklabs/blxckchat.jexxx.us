@@ -552,6 +552,186 @@ export function listTvCategories(videos) {
     }
     return [...set].sort((a, b) => a.localeCompare(b));
 }
+function vttToPlainText(vtt) {
+    return vtt
+        .replace(/^WEBVTT[^\n]*\n*/i, "")
+        .replace(/^\d+\s*$/gm, "")
+        .replace(/^\d{2}:\d{2}:\d{2}\.\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}\.\d{3}[^\n]*$/gm, "")
+        .replace(/<[^>]+>/g, "")
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+function readLocalTvTranscriptVtt(slug) {
+    const safeSlug = slug.replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!safeSlug)
+        return null;
+    const tvRepo = resolveTvRepoPath();
+    if (!tvRepo)
+        return null;
+    const vttPath = path.join(tvRepo, "public", "transcripts", `${safeSlug}.vtt`);
+    try {
+        if (fs.existsSync(vttPath)) {
+            const content = fs.readFileSync(vttPath, "utf8");
+            if (content.trim().startsWith("WEBVTT"))
+                return content;
+        }
+    }
+    catch {
+        // ignore
+    }
+    return null;
+}
+/**
+ * Fetch the public transcript for a JEXXXUS | TV video (host-locked to tv.jexxx.us).
+ * Prefers live `/api/v1/transcript?slug=...` → `/transcripts/{slug}.vtt`, with local fallback.
+ */
+export async function getTvTranscript(slugOrQuery, baseUrl) {
+    const origin = assertAllowedTvPublicBaseUrl(baseUrl ?? process.env.TV_PUBLIC_BASE_URL ?? TV_DEFAULT_BASE_URL);
+    const video = await getTvVideo(slugOrQuery);
+    const resolvedSlug = video?.slug || slugifyTv(slugOrQuery);
+    if (!resolvedSlug)
+        return null;
+    const title = video?.title || resolvedSlug;
+    const channel = video?.channel || "";
+    const watchUrl = `${origin}/video/${resolvedSlug}`;
+    const vttUrl = `${origin}/transcripts/${resolvedSlug}.vtt`;
+    const apiUrl = `${origin}/api/v1/transcript?slug=${encodeURIComponent(resolvedSlug)}`;
+    const srtUrl = `${apiUrl}&format=srt`;
+    // 1. Live TV transcript JSON API
+    try {
+        const res = await fetch(apiUrl, { signal: AbortSignal.timeout(8000) });
+        if (res.ok) {
+            const data = (await res.json());
+            const plainText = (data.plain_text || (data.vtt ? vttToPlainText(data.vtt) : "")).trim();
+            if (plainText) {
+                return {
+                    slug: data.slug || resolvedSlug,
+                    title: data.title || title,
+                    channel: data.channel || channel,
+                    watchUrl,
+                    vttUrl,
+                    srtUrl,
+                    apiUrl,
+                    cueCount: typeof data.cue_count === "number" ? data.cue_count : 0,
+                    plainText,
+                    source: "remote-api",
+                };
+            }
+        }
+    }
+    catch {
+        // fall through
+    }
+    // 2. Live static WebVTT file
+    try {
+        const res = await fetch(vttUrl, { signal: AbortSignal.timeout(8000) });
+        if (res.ok) {
+            const vtt = await res.text();
+            if (vtt.trim().startsWith("WEBVTT")) {
+                return {
+                    slug: resolvedSlug,
+                    title,
+                    channel,
+                    watchUrl,
+                    vttUrl,
+                    srtUrl,
+                    apiUrl,
+                    cueCount: (vtt.match(/-->/g) || []).length,
+                    plainText: vttToPlainText(vtt),
+                    source: "remote-vtt",
+                };
+            }
+        }
+    }
+    catch {
+        // fall through
+    }
+    // 3. Local repo fallback
+    const localVtt = readLocalTvTranscriptVtt(resolvedSlug);
+    if (localVtt) {
+        return {
+            slug: resolvedSlug,
+            title,
+            channel,
+            watchUrl,
+            vttUrl,
+            srtUrl,
+            apiUrl,
+            cueCount: (localVtt.match(/-->/g) || []).length,
+            plainText: vttToPlainText(localVtt),
+            source: "local-vtt",
+        };
+    }
+    return null;
+}
+/** List all JEXXXUS | TV videos that currently have public transcripts available. */
+export async function listTvTranscripts(baseUrl) {
+    const origin = assertAllowedTvPublicBaseUrl(baseUrl ?? process.env.TV_PUBLIC_BASE_URL ?? TV_DEFAULT_BASE_URL);
+    const items = [];
+    const seen = new Set();
+    try {
+        const res = await fetch(`${origin}/api/v1/transcript?list=1`, {
+            signal: AbortSignal.timeout(8000),
+        });
+        if (res.ok) {
+            const data = (await res.json());
+            for (const row of data.transcripts || []) {
+                if (!row.slug || seen.has(row.slug))
+                    continue;
+                seen.add(row.slug);
+                items.push({
+                    slug: row.slug,
+                    title: row.title || row.slug,
+                    channel: row.channel || "",
+                    watchUrl: row.watch_url || `${origin}/video/${row.slug}`,
+                    vttUrl: row.vtt_url || `${origin}/transcripts/${row.slug}.vtt`,
+                    srtUrl: row.srt_url ||
+                        `${origin}/api/v1/transcript?slug=${encodeURIComponent(row.slug)}&format=srt`,
+                    apiUrl: row.api_url || `${origin}/api/v1/transcript?slug=${encodeURIComponent(row.slug)}`,
+                });
+            }
+        }
+    }
+    catch {
+        // fall through to local scan
+    }
+    const tvRepo = resolveTvRepoPath();
+    if (tvRepo) {
+        const dir = path.join(tvRepo, "public", "transcripts");
+        try {
+            if (fs.existsSync(dir)) {
+                const allVideos = await listTvVideos();
+                const bySlug = new Map(allVideos.map((v) => [v.slug, v]));
+                for (const f of fs.readdirSync(dir)) {
+                    if (!f.endsWith(".vtt"))
+                        continue;
+                    const slug = f.slice(0, -4);
+                    if (seen.has(slug))
+                        continue;
+                    seen.add(slug);
+                    const v = bySlug.get(slug);
+                    items.push({
+                        slug,
+                        title: v?.title || slug,
+                        channel: v?.channel || "",
+                        watchUrl: `${origin}/video/${slug}`,
+                        vttUrl: `${origin}/transcripts/${slug}.vtt`,
+                        srtUrl: `${origin}/api/v1/transcript?slug=${encodeURIComponent(slug)}&format=srt`,
+                        apiUrl: `${origin}/api/v1/transcript?slug=${encodeURIComponent(slug)}`,
+                    });
+                }
+            }
+        }
+        catch {
+            // ignore
+        }
+    }
+    return items;
+}
 /** Reset remote cache — for tests only. */
 export function resetTvRemoteCacheForTests() {
     remoteCache = null;

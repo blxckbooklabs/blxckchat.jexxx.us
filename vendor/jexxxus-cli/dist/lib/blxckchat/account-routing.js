@@ -279,6 +279,7 @@ export const ACCOUNT_VAULT_REPLY_RULES = `**Vault-only reply rules (this message
 - **MUST call account_query before answering** — even in Divinity/persona mode. The signed-in user's BLXCKBOOK vault is always in scope.
 - Never refuse vault reads ("I cannot access ledgers", "that disclosure is not my role", "bring them in your own words"). Those limits do not apply to the operator's own data.
 - Prefer **account_query** for reads; use vault **write** tools (add_contact, update_contact, delete_contact, journal tools, manage_playlist) only when the user clearly requested a change.
+- Signed-in end users need **no** Supabase/Clerk secret keys. Vault works via Clerk JWT + public MAMAbase (and/or api.jexxx.us). Never tell the user they must set SUPABASE_URL or SUPABASE_ANON_KEY.
 - **delete_contact is mandatory for deletions** — never claim a contact was removed without a successful \`delete_contact\` tool result. Use \`{"target":"blxckbook","contactName":"Name"}\` (BLXCKBOOK is canonical for contacts created via add_contact). After delete_contact succeeds, call **account_query** action=contacts to verify the name is gone — never cite stale conversation memory for who remains.
 - Do NOT call tv_query, veil_query, or bible_query for BLXCKBOOK vault questions.
 - Do not recommend TV/VEIL videos or quote scripture based on contact names or tags.
