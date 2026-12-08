@@ -1460,18 +1460,10 @@ const [globalContext, setGlobalContext] = useState("");
   const provider = PROVIDERS[activeProvider];
   const isNativeProvider = activeProvider === 'grok' || activeProvider === 'venice';
   const isConfigured = activeProvider === 'bonsai' || activeProvider === 'kingdom' || !!providersConfig[activeProvider].apiKey || (isSignedIn && isNativeProvider);
-  const headerProviders: Provider[] = isSignedIn
-    ? NATIVE_PROVIDERS
-    : (Object.keys(PROVIDERS) as Provider[]).filter(
-        (p) => !(isHttps && (p === 'ollama' || p === 'bonsai')),
-      );
-  const headerModels =
-    isSignedIn && isNativeProvider
-      ? nativeModelChoices(activeProvider, providersConfig[activeProvider].model)
-      : (providersConfig[activeProvider].availableModels.length > 0
-          ? providersConfig[activeProvider].availableModels
-          : PROVIDERS[activeProvider].models
-        ).filter(isChatModelId);
+  const headerProviders: Provider[] = NATIVE_PROVIDERS;
+  const headerModels = isNativeProvider
+    ? nativeModelChoices(activeProvider, providersConfig[activeProvider].model)
+    : nativeModelChoices('grok');
 
   return (
     <>
@@ -1840,7 +1832,7 @@ const [globalContext, setGlobalContext] = useState("");
                   <div>
                     <label className="block text-sm font-medium mb-2">Provider</label>
                     <div className="grid grid-cols-2 gap-2">
-                      {(Object.keys(PROVIDERS) as Provider[]).filter((p) => !isSignedIn || p === 'grok' || p === 'venice').map((p) => {
+                      {NATIVE_PROVIDERS.map((p) => {
                         if (isHttps && (p === 'ollama' || p === 'bonsai')) return null;
                         const isComingSoon = (PROVIDERS[p] as any).comingSoon;
                         return (
