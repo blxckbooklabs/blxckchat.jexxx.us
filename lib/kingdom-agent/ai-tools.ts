@@ -1,8 +1,34 @@
 import { jsonSchema, tool, type ToolSet } from "ai";
 import { loadCliModule } from "@/lib/kingdom-agent/cli-loader";
 import { resolveWebAccountSession } from "@/lib/kingdom-agent/web-session";
+import type { AuthenticatedAccountSession } from "@/lib/kingdom-agent/types";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildConnectionContext, resolveConnection } from "@/lib/kingdom-agent/connection-context";
+
+async function resolveSignedInToolUser(
+  sessionOverride?: AuthenticatedAccountSession,
+): Promise<{ userId: string; displayName?: string; avatarUrl?: string } | null> {
+  if (sessionOverride?.creds?.userId) {
+    return {
+      userId: sessionOverride.creds.userId,
+      displayName:
+        sessionOverride.creds.fullName ||
+        sessionOverride.creds.username ||
+        undefined,
+      avatarUrl: sessionOverride.creds.imageUrl || undefined,
+    };
+  }
+  const result = await resolveWebAccountSession();
+  if (!result.ok || !result.session?.creds?.userId) return null;
+  return {
+    userId: result.session.creds.userId,
+    displayName:
+      result.session.creds.fullName ||
+      result.session.creds.username ||
+      undefined,
+    avatarUrl: result.session.creds.imageUrl || undefined,
+  };
+}
 
 /** Strip null values on optional args (common with Venice GLM / Abliteration DeepSeek tool calls). */
 function stripNullArgs(value: unknown): Record<string, unknown> {
@@ -54,7 +80,9 @@ async function ensureWebSessionResolver(): Promise<void> {
 /**
  * Map jexxx.us-cli tool registry → Vercel AI SDK ToolSet (signed-in vault CRUD enabled).
  */
-export async function buildKingdomAiTools(): Promise<ToolSet> {
+export async function buildKingdomAiTools(
+  activeSession?: AuthenticatedAccountSession,
+): Promise<ToolSet> {
   await ensureWebSessionResolver();
 
   const registryMod = await loadCliModule<{
@@ -107,8 +135,8 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const userId = (session as { userId?: string } | null)?.userId;
+        const user = await resolveSignedInToolUser(activeSession);
+        const userId = user?.userId;
         if (!userId) return "Error: User must be signed in to save media to Vault.";
         const mediaUrl = String(args.mediaUrl || "").trim();
         if (!mediaUrl) return "Error: mediaUrl is required.";
@@ -174,8 +202,8 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     inputSchema: permissiveObjectSchema({ type: "object", properties: {} }) as never,
     execute: async () => {
       try {
-        const session = await resolveWebAccountSession();
-        const userId = (session as { userId?: string } | null)?.userId;
+        const user = await resolveSignedInToolUser(activeSession);
+        const userId = user?.userId;
         if (!userId) return "Error: User must be signed in.";
         const admin = getSupabaseAdmin();
         const [assetsRes, contactsRes, eventsRes] = await Promise.all([
@@ -226,8 +254,8 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const userId = (session as { userId?: string } | null)?.userId;
+        const user = await resolveSignedInToolUser(activeSession);
+        const userId = user?.userId;
         if (!userId) return "Error: User must be signed in.";
         const body = String(args.body || "").trim();
         if (!body && !args.mediaStoragePath) {
@@ -283,8 +311,8 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const userId = (session as { userId?: string } | null)?.userId;
+        const user = await resolveSignedInToolUser(activeSession);
+        const userId = user?.userId;
         if (!userId) return "Error: User must be signed in.";
         const rawList = Array.isArray(args.drafts) ? args.drafts : [];
         if (rawList.length === 0) return "Error: drafts array is required.";
@@ -325,8 +353,8 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const userId = (session as { userId?: string } | null)?.userId;
+        const user = await resolveSignedInToolUser(activeSession);
+        const userId = user?.userId;
         if (!userId) return "Error: User must be signed in.";
         const admin = getSupabaseAdmin();
         const includeArchived = Boolean(args.includeArchived);
@@ -415,8 +443,7 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const s = session as { userId?: string; displayName?: string; avatarUrl?: string } | null;
+        const s = await resolveSignedInToolUser(activeSession);
         if (!s?.userId) return "Error: User must be signed in.";
         const postId = String(args.postId || "").trim();
         const action = String(args.action || "").trim();
@@ -488,8 +515,7 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const s = session as { userId?: string; displayName?: string; avatarUrl?: string } | null;
+        const s = await resolveSignedInToolUser(activeSession);
         if (!s?.userId) return "Error: User must be signed in.";
         const name = String(args.name || "").trim();
         if (!name) return "Error: name is required.";
@@ -547,8 +573,7 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const s = session as { userId?: string } | null;
+        const s = await resolveSignedInToolUser(activeSession);
         if (!s?.userId) return "Error: User must be signed in.";
         const admin = getSupabaseAdmin();
         const limit = Math.min(80, Math.max(1, Number(args.limit) || 40));
@@ -658,8 +683,7 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const s = session as { userId?: string } | null;
+        const s = await resolveSignedInToolUser(activeSession);
         if (!s?.userId) return "Error: User must be signed in.";
         const admin = getSupabaseAdmin();
         const titleQ = String(args.title || "").trim();
@@ -780,8 +804,7 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const s = session as { userId?: string } | null;
+        const s = await resolveSignedInToolUser(activeSession);
         if (!s?.userId) return "Error: User must be signed in.";
         const postId = String(args.postId || "").trim();
         const action = String(args.action || "").trim();
@@ -848,8 +871,7 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const s = session as { userId?: string; displayName?: string } | null;
+        const s = await resolveSignedInToolUser(activeSession);
         if (!s?.userId) return "Error: User must be signed in.";
         const rawMsg = String(args.message || "").trim();
         if (!rawMsg) return "Error: message is required.";
@@ -1018,8 +1040,7 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
     }) as never,
     execute: async (args: Record<string, unknown>) => {
       try {
-        const session = await resolveWebAccountSession();
-        const s = session as { userId?: string } | null;
+        const s = await resolveSignedInToolUser(activeSession);
         if (!s?.userId) return "Error: User must be signed in.";
         const admin = getSupabaseAdmin();
         const lookup = await resolveConnection(admin, s.userId, {

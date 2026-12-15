@@ -101,7 +101,7 @@ async function createKingdomToolLoopAgent(input: RunKingdomAgentInput) {
   });
 
   const aiMessages = normalizeMessagesForAiSdk(messages, provider, selectedModel);
-  const tools = await buildKingdomAiTools();
+  const tools = await buildKingdomAiTools(session);
 
   const agent = new ToolLoopAgent({
     model: aiModel,
