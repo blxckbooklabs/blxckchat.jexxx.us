@@ -1,5 +1,8 @@
 import { clerkClient } from "@clerk/nextjs/server";
-import { resolveLatestNativeModel } from "@/lib/native-model-resolver";
+import {
+  resolveLatestNativeModel,
+  type NativeProviderId,
+} from "@/lib/native-model-resolver";
 import {
   isSuperAdminClerkUser,
   XDMIN_CLERK_USER_ID,
@@ -29,7 +32,7 @@ const GRANDFATHERED_PLANS = new Set([
 ]);
 
 export interface NativeCredentialEntry {
-  provider: "grok" | "venice";
+  provider: NativeProviderId;
   model: string;
   apiKey: string;
 }
@@ -70,19 +73,34 @@ export function getVeniceServerKey(): string {
   );
 }
 
+/** Server-only Abliteration key. Accepts shared-org and project secret names. */
+export function getAbliterationServerKey(): string {
+  return firstEnv(
+    "ABLITERATION_API",
+    "ABLITERATION_API_KEY",
+    "ABLIT_KEY",
+    "abliteration_api",
+    "abliteration_api_key",
+  );
+}
+
 export function hasNativeServerKeys(): boolean {
-  return Boolean(getXaiServerKey() || getVeniceServerKey());
+  return Boolean(
+    getXaiServerKey() || getVeniceServerKey() || getAbliterationServerKey(),
+  );
 }
 
 /** Safe diagnostics — never returns secret values. */
 export function nativeKeyPresence(): {
   xai: boolean;
   venice: boolean;
+  abliteration: boolean;
   any: boolean;
 } {
   const xai = Boolean(getXaiServerKey());
   const venice = Boolean(getVeniceServerKey());
-  return { xai, venice, any: xai || venice };
+  const abliteration = Boolean(getAbliterationServerKey());
+  return { xai, venice, abliteration, any: xai || venice || abliteration };
 }
 
 /**
@@ -139,69 +157,52 @@ export async function resolveUserPlan(userId: string): Promise<JexxxusPlan> {
  */
 export async function resolveNativeBlxckchatPlan(
   userId: string,
-  preferredProvider?: "grok" | "venice" | null,
+  preferredProvider?: NativeProviderId | null,
 ): Promise<NativeBlxckchatRoutePlan | null> {
   const xaiKey = getXaiServerKey();
   const veniceKey = getVeniceServerKey();
-  if (!xaiKey && !veniceKey) return null;
+  const abliterationKey = getAbliterationServerKey();
+  if (!xaiKey && !veniceKey && !abliterationKey) return null;
 
   const plan = await resolveUserPlan(userId);
   if (plan !== "devotee") return null;
 
-  const [grokModel, veniceModel] = await Promise.all([
+  const [grokModel, veniceModel, abliterationModel] = await Promise.all([
     xaiKey ? resolveLatestNativeModel("grok", xaiKey) : Promise.resolve(""),
     veniceKey
       ? resolveLatestNativeModel("venice", veniceKey)
       : Promise.resolve(""),
+    abliterationKey
+      ? resolveLatestNativeModel("abliteration", abliterationKey)
+      : Promise.resolve(""),
   ]);
 
-  if (preferredProvider === "venice") {
-    if (veniceKey) {
-      return {
-        primary: { provider: "venice", model: veniceModel, apiKey: veniceKey },
-        fallback: xaiKey
-          ? { provider: "grok", model: grokModel, apiKey: xaiKey }
-          : null,
-      };
-    }
-    if (xaiKey) {
-      return {
-        primary: { provider: "grok", model: grokModel, apiKey: xaiKey },
-        fallback: null,
-        // preferred venice unavailable; caller can surface warning
-      } as NativeBlxckchatRoutePlan;
-    }
-  }
-
-  if (preferredProvider === "grok") {
-    if (xaiKey) {
-      return {
-        primary: { provider: "grok", model: grokModel, apiKey: xaiKey },
-        fallback: veniceKey
-          ? { provider: "venice", model: veniceModel, apiKey: veniceKey }
-          : null,
-      };
-    }
-    if (veniceKey) {
-      return {
-        primary: { provider: "venice", model: veniceModel, apiKey: veniceKey },
-        fallback: null,
-      } as NativeBlxckchatRoutePlan;
-    }
-  }
-
-  if (xaiKey) {
-    return {
-      primary: { provider: "grok", model: grokModel, apiKey: xaiKey },
-      fallback: veniceKey
-        ? { provider: "venice", model: veniceModel, apiKey: veniceKey }
-        : null,
+  const entries: Partial<Record<NativeProviderId, NativeCredentialEntry>> = {};
+  if (xaiKey) entries.grok = { provider: "grok", model: grokModel, apiKey: xaiKey };
+  if (veniceKey) entries.venice = { provider: "venice", model: veniceModel, apiKey: veniceKey };
+  if (abliterationKey) {
+    entries.abliteration = {
+      provider: "abliteration",
+      model: abliterationModel,
+      apiKey: abliterationKey,
     };
   }
 
+  const order: NativeProviderId[] =
+    preferredProvider === "abliteration"
+      ? ["abliteration", "grok", "venice"]
+      : preferredProvider === "venice"
+        ? ["venice", "grok", "abliteration"]
+        : ["grok", "venice", "abliteration"];
+
+  const available = order
+    .map((id) => entries[id])
+    .filter((entry): entry is NativeCredentialEntry => Boolean(entry));
+
+  if (available.length === 0) return null;
   return {
-    primary: { provider: "venice", model: veniceModel, apiKey: veniceKey },
-    fallback: null,
+    primary: available[0],
+    fallback: available[1] ?? null,
   };
 }
 

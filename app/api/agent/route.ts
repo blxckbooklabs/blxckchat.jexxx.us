@@ -31,7 +31,7 @@ function getAgentCorsHeaders(origin: string | null) {
     ...miniCorsHeaders(origin),
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers":
-      "Content-Type, Authorization, X-Provider, x-openai-key, x-grok-key, x-venice-key, x-gemini-key, x-kimi-key, x-groq-key, x-openrouter-key, x-kingdom-key, x-anthropic-key, x-ollama-url",
+      "Content-Type, Authorization, X-Provider, x-openai-key, x-grok-key, x-venice-key, x-abliteration-key, x-gemini-key, x-kimi-key, x-groq-key, x-openrouter-key, x-kingdom-key, x-anthropic-key, x-ollama-url",
   };
 }
 
@@ -98,9 +98,13 @@ export async function POST(req: Request) {
 
     if (!apiKey && providerKey !== "bonsai" && providerKey !== "ollama") {
       const preferredNative =
-        nativeProvider === "grok" || nativeProvider === "venice"
+        nativeProvider === "grok" ||
+        nativeProvider === "venice" ||
+        nativeProvider === "abliteration"
           ? nativeProvider
-          : providerKey === "grok" || providerKey === "venice"
+          : providerKey === "grok" ||
+              providerKey === "venice" ||
+              providerKey === "abliteration"
             ? providerKey
             : null;
       const nativePlan = await resolveNativeBlxckchatPlan(

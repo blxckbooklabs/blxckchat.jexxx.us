@@ -37,7 +37,7 @@ import {
 
 const REQUIRE_AUTH = process.env.NODE_ENV !== 'development';
 
-type Provider = 'openai' | 'anthropic' | 'grok' | 'venice' | 'gemini' | 'kimi' | 'groq' | 'openrouter' | 'ollama' | 'bonsai' | 'kingdom';
+type Provider = 'openai' | 'anthropic' | 'grok' | 'venice' | 'abliteration' | 'gemini' | 'kimi' | 'groq' | 'openrouter' | 'ollama' | 'bonsai' | 'kingdom';
 
 // Display names match lib/kingdom-agent/providers.ts. Kept here so the client bundle
 // doesn't import the server-only provider SDKs.
@@ -46,6 +46,7 @@ const PROVIDER_DISPLAY_NAMES: Partial<Record<Provider, string>> = {
   anthropic: 'Claude (Anthropic)',
   grok: 'Grok (xAI)',
   venice: 'Venice AI',
+  abliteration: 'Abliteration',
   gemini: 'Gemini (Google)',
   kimi: 'Kimi (Moonshot)',
   groq: 'Groq',
@@ -117,6 +118,18 @@ const PROVIDERS = {
     defaultModel: 'zai-org-glm-5-2',
     keyPlaceholder: 'venice-... (leave blank for native)',
     color: 'from-pink-500 to-fuchsia-600',
+    comingSoon: false,
+  },
+  abliteration: {
+    name: 'Abliteration — Native',
+    models: [
+      'abliterated-model-large-flash',
+      'abliterated-model',
+      'abliterated-model-large-v2',
+    ],
+    defaultModel: 'abliterated-model-large-flash',
+    keyPlaceholder: 'ablit-... (leave blank for native)',
+    color: 'from-pink-500 to-rose-600',
     comingSoon: false,
   },
   gemini: {
@@ -212,6 +225,7 @@ const HEADER_KEYS: Record<Provider, string> = {
   anthropic: 'x-anthropic-key',
   grok: 'x-grok-key',
   venice: 'x-venice-key',
+  abliteration: 'x-abliteration-key',
   gemini: 'x-gemini-key',
   kimi: 'x-kimi-key',
   groq: 'x-groq-key',
@@ -221,8 +235,8 @@ const HEADER_KEYS: Record<Provider, string> = {
   kingdom: 'x-kingdom-key',
 };
 
-/** Signed-in BLXCKCHAT is platform-native only (xAI + Venice). */
-const NATIVE_PROVIDERS: Provider[] = ['grok', 'venice'];
+/** Signed-in BLXCKCHAT is platform-native only (xAI + Venice + Abliteration). */
+const NATIVE_PROVIDERS: Provider[] = ['grok', 'venice', 'abliteration'];
 
 const NON_CHAT_MODEL_RE =
   /image|imagine|video|audio|tts|whisper|embed|realtime|voice|flux|sdxl|upscale|vision-only|edit|transcri/i;
@@ -677,6 +691,7 @@ const [globalContext, setGlobalContext] = useState("");
     anthropic: { apiKey: '', model: PROVIDERS.anthropic.defaultModel, availableModels: PROVIDERS.anthropic.models },
     grok: { apiKey: '', model: PROVIDERS.grok.defaultModel, availableModels: PROVIDERS.grok.models },
     venice: { apiKey: '', model: PROVIDERS.venice.defaultModel, availableModels: PROVIDERS.venice.models },
+    abliteration: { apiKey: '', model: PROVIDERS.abliteration.defaultModel, availableModels: PROVIDERS.abliteration.models },
     gemini: { apiKey: '', model: PROVIDERS.gemini.defaultModel, availableModels: PROVIDERS.gemini.models },
     kimi: { apiKey: '', model: PROVIDERS.kimi.defaultModel, availableModels: PROVIDERS.kimi.models },
     groq: { apiKey: '', model: PROVIDERS.groq.defaultModel, availableModels: PROVIDERS.groq.models },
@@ -710,7 +725,8 @@ const [globalContext, setGlobalContext] = useState("");
         openai: { apiKey: '', model: PROVIDERS.openai.defaultModel, availableModels: PROVIDERS.openai.models },
         anthropic: { apiKey: '', model: PROVIDERS.anthropic.defaultModel, availableModels: PROVIDERS.anthropic.models },
         grok: { apiKey: '', model: PROVIDERS.grok.defaultModel, availableModels: PROVIDERS.grok.models },
-    venice: { apiKey: '', model: PROVIDERS.venice.defaultModel, availableModels: PROVIDERS.venice.models },
+        venice: { apiKey: '', model: PROVIDERS.venice.defaultModel, availableModels: PROVIDERS.venice.models },
+        abliteration: { apiKey: '', model: PROVIDERS.abliteration.defaultModel, availableModels: PROVIDERS.abliteration.models },
         gemini: { apiKey: '', model: PROVIDERS.gemini.defaultModel, availableModels: PROVIDERS.gemini.models },
         kimi: { apiKey: '', model: PROVIDERS.kimi.defaultModel, availableModels: PROVIDERS.kimi.models },
         groq: { apiKey: '', model: PROVIDERS.groq.defaultModel, availableModels: PROVIDERS.groq.models },
@@ -772,7 +788,7 @@ const [globalContext, setGlobalContext] = useState("");
             provider = 'grok';
           }
         }
-        if (isSignedIn && provider !== 'grok' && provider !== 'venice') {
+        if (isSignedIn && !NATIVE_PROVIDERS.includes(provider)) {
           provider = 'grok';
         }
         setActiveProvider(provider);
@@ -1329,7 +1345,7 @@ const [globalContext, setGlobalContext] = useState("");
                 stream: true,
                 connectionContactId: connectionId || undefined,
                 nativeProvider:
-                  activeProvider === 'grok' || activeProvider === 'venice'
+                  NATIVE_PROVIDERS.includes(activeProvider)
                     ? activeProvider
                     : undefined,
               }
@@ -1458,7 +1474,7 @@ const [globalContext, setGlobalContext] = useState("");
   };
 
   const provider = PROVIDERS[activeProvider];
-  const isNativeProvider = activeProvider === 'grok' || activeProvider === 'venice';
+  const isNativeProvider = NATIVE_PROVIDERS.includes(activeProvider);
   const isConfigured = activeProvider === 'bonsai' || activeProvider === 'kingdom' || !!providersConfig[activeProvider].apiKey || (isSignedIn && isNativeProvider);
   const headerProviders: Provider[] = NATIVE_PROVIDERS;
   const headerModels = isNativeProvider
@@ -1552,7 +1568,7 @@ const [globalContext, setGlobalContext] = useState("");
                       </div>
                       {isSignedIn && (
                         <p className="text-[11px] text-muted mb-2 leading-relaxed">
-                          Platform-native Grok + Venice. BYOK stays in JEXXXUS | CLI.
+                          Platform-native Grok + Venice + Abliteration. BYOK stays in JEXXXUS | CLI.
                         </p>
                       )}
                       <div className="flex flex-wrap gap-1.5 mb-2.5">
@@ -1582,7 +1598,9 @@ const [globalContext, setGlobalContext] = useState("");
                               {isNative
                                 ? p === 'grok'
                                   ? 'Grok'
-                                  : 'Venice'
+                                  : p === 'venice'
+                                    ? 'Venice'
+                                    : 'Abliteration'
                                 : PROVIDERS[p].name.split(' ')[0]}
                               {!isSignedIn && !hasKey ? ' · key' : ''}
                             </button>
@@ -1864,7 +1882,7 @@ const [globalContext, setGlobalContext] = useState("");
                   <div className="rounded-xl border border-accent/30 bg-accent/5 p-3">
                     <p className="font-doc-body text-xs text-foreground/80 leading-relaxed">
                       <span className="font-semibold text-accent">Included with Devotee:</span>{" "}
-                      choose Grok (xAI) or Venice AI and leave the key blank. Platform-native
+                      choose Grok (xAI), Venice AI, or Abliteration and leave the key blank. Platform-native
                       inference works out of the box for signed-in Devotees — xAI Grok is the default.
                     </p>
                   </div>
@@ -2105,7 +2123,7 @@ const [globalContext, setGlobalContext] = useState("");
                   {(() => {
                     const isBonsai = activeProvider === 'bonsai';
                     const hasKey = !!providersConfig[activeProvider].apiKey || isBonsai;
-                    const isNative = (activeProvider === 'grok' || activeProvider === 'venice') && isSignedIn;
+                    const isNative = NATIVE_PROVIDERS.includes(activeProvider) && isSignedIn;
                     const ready = hasKey || isNative;
                     return (
                       <div className={`p-3 rounded-xl ${ready ? (isBonsai || isNative ? 'bg-accent/10 border border-accent/30' : 'bg-green-500/10 border border-green-500/30') : 'bg-yellow-500/10 border border-yellow-500/30'}`}>

@@ -58,7 +58,7 @@ export async function POST(req: Request) {
     systemPrompt?: string;
     mode?: 'venus' | 'innocent';
     stream?: boolean;
-    nativeProvider?: 'grok' | 'venice' | null;
+    nativeProvider?: 'grok' | 'venice' | 'abliteration' | null;
   };
   try {
     body = await req.json();

@@ -8,6 +8,9 @@ const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 const DEFAULT_XAI_CHAT_MODEL = "grok-4-fast";
 const DEFAULT_VENICE_CHAT_MODEL = "zai-org-glm-5-2";
+const DEFAULT_ABLITERATION_CHAT_MODEL = "abliterated-model-large-flash";
+
+export type NativeProviderId = "grok" | "venice" | "abliteration";
 
 interface CachedModel {
   model: string;
@@ -15,7 +18,7 @@ interface CachedModel {
   fetchedAt: number;
 }
 
-const cache = new Map<"grok" | "venice", CachedModel>();
+const cache = new Map<NativeProviderId, CachedModel>();
 
 /** Non-chat modalities that must never be sent to /v1/chat/completions. */
 const NON_CHAT_RE =
@@ -79,13 +82,34 @@ function pickBestVeniceModel(ids: string[]): string {
   return textModels[0] || DEFAULT_VENICE_CHAT_MODEL;
 }
 
+function pickBestAbliterationModel(ids: string[]): string {
+  const textModels = ids.filter((id) => !NON_CHAT_RE.test(id));
+  if (textModels.length === 0) return DEFAULT_ABLITERATION_CHAT_MODEL;
+  if (textModels.includes("abliterated-model-large-flash")) {
+    return "abliterated-model-large-flash";
+  }
+  if (textModels.includes("abliterated-model")) {
+    return "abliterated-model";
+  }
+  if (textModels.includes("abliterated-model-large-v2")) {
+    return "abliterated-model-large-v2";
+  }
+  return textModels[0] || DEFAULT_ABLITERATION_CHAT_MODEL;
+}
+
+function defaultModelForProvider(provider: NativeProviderId): string {
+  if (provider === "grok") return DEFAULT_XAI_CHAT_MODEL;
+  if (provider === "venice") return DEFAULT_VENICE_CHAT_MODEL;
+  return DEFAULT_ABLITERATION_CHAT_MODEL;
+}
+
 function sanitizeResolvedModel(
-  provider: "grok" | "venice",
+  provider: NativeProviderId,
   model: string,
 ): string {
   const trimmed = model.trim();
   if (!trimmed) {
-    return provider === "grok" ? DEFAULT_XAI_CHAT_MODEL : DEFAULT_VENICE_CHAT_MODEL;
+    return defaultModelForProvider(provider);
   }
   if (provider === "grok" && !isXaiChatModel(trimmed)) {
     return DEFAULT_XAI_CHAT_MODEL;
@@ -93,17 +117,22 @@ function sanitizeResolvedModel(
   if (provider === "venice" && !isVeniceChatModel(trimmed)) {
     return DEFAULT_VENICE_CHAT_MODEL;
   }
+  if (provider === "abliteration" && NON_CHAT_RE.test(trimmed)) {
+    return DEFAULT_ABLITERATION_CHAT_MODEL;
+  }
   return trimmed;
 }
 
 export async function resolveLatestNativeModel(
-  provider: "grok" | "venice",
+  provider: NativeProviderId,
   apiKey: string,
 ): Promise<string> {
   const override =
     provider === "grok"
       ? process.env.BLXCKCHAT_NATIVE_MODEL?.trim()
-      : process.env.BLXCKCHAT_VENICE_MODEL?.trim();
+      : provider === "venice"
+        ? process.env.BLXCKCHAT_VENICE_MODEL?.trim()
+        : process.env.BLXCKCHAT_ABLITERATION_MODEL?.trim();
   if (override) return sanitizeResolvedModel(provider, override);
 
   const hit = cache.get(provider);
@@ -118,7 +147,9 @@ export async function resolveLatestNativeModel(
   const endpoint =
     provider === "grok"
       ? "https://api.x.ai/v1/models"
-      : "https://api.venice.ai/api/v1/models";
+      : provider === "venice"
+        ? "https://api.venice.ai/api/v1/models"
+        : "https://api.abliteration.ai/v1/models";
 
   try {
     const res = await fetch(endpoint, {
@@ -134,7 +165,9 @@ export async function resolveLatestNativeModel(
         const picked =
           provider === "grok"
             ? pickBestXaiModel(ids)
-            : pickBestVeniceModel(ids);
+            : provider === "venice"
+              ? pickBestVeniceModel(ids)
+              : pickBestAbliterationModel(ids);
         const safe = sanitizeResolvedModel(provider, picked);
         cache.set(provider, {
           model: safe,
@@ -148,7 +181,7 @@ export async function resolveLatestNativeModel(
     console.warn(`[NativeModelResolver] ${provider} model discovery failed:`, err);
   }
 
-  return provider === "grok" ? DEFAULT_XAI_CHAT_MODEL : DEFAULT_VENICE_CHAT_MODEL;
+  return defaultModelForProvider(provider);
 }
 
 /** Test helper — clear in-memory cache (e.g. after bad model cache). */

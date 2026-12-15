@@ -7,7 +7,7 @@ import { createXai } from "@ai-sdk/xai";
 import { HF_INFERENCE_ROUTER_BASE } from "@/lib/provider-models";
 import type { ByokProviderId } from "@/lib/byok-settings-types";
 
-export type AgentProvider = ByokProviderId | "venice";
+export type AgentProvider = ByokProviderId | "venice" | "abliteration";
 
 export const KINGDOM_PROVIDERS: Record<
   AgentProvider,
@@ -46,6 +46,17 @@ export const KINGDOM_PROVIDERS: Record<
         compatibility: "compatible",
       } as never),
     defaultModel: "zai-org-glm-5-2",
+  },
+  abliteration: {
+    name: "Abliteration",
+    keyHeader: "x-abliteration-key",
+    createProvider: (apiKey) =>
+      createOpenAI({
+        apiKey,
+        baseURL: "https://api.abliteration.ai/v1",
+        compatibility: "compatible",
+      } as never),
+    defaultModel: "abliterated-model-large-flash",
   },
   gemini: {
     name: "Gemini (Google)",
@@ -115,6 +126,7 @@ export const KINGDOM_PROVIDERS: Record<
 
 const OPENAI_CHAT_COMPLETIONS_PROVIDERS = new Set<AgentProvider>([
   "venice",
+  "abliteration",
   "kimi",
   "ollama",
   "bonsai",

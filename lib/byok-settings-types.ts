@@ -3,6 +3,7 @@ export type ByokProviderId =
   | 'anthropic'
   | 'grok'
   | 'venice'
+  | 'abliteration'
   | 'gemini'
   | 'kimi'
   | 'groq'
