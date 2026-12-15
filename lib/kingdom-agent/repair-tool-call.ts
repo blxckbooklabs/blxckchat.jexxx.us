@@ -51,13 +51,40 @@ function extractContactDeleteFromText(text: string): string | null {
   return deleteMatch?.[1]?.trim() ?? null;
 }
 
+function sanitizeRawToolJson(raw: string): string {
+  let s = (raw ?? "").trim();
+  if (!s) return "{}";
+  // Strip ```json ... ``` fences emitted by open-weight / reasoning models
+  const fenced = s.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fenced?.[1]) s = fenced[1].trim();
+  // Remove trailing commas before } or ]
+  s = s.replace(/,\s*([}\]])/g, "$1");
+  return s || "{}";
+}
+
+function stripNullFields(obj: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === null || v === undefined) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 function parseToolInput(input: string): Record<string, unknown> {
-  const trimmed = input.trim();
-  if (!trimmed) return {};
+  const cleaned = sanitizeRawToolJson(input);
   try {
-    const parsed = JSON.parse(trimmed) as unknown;
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
+    let parsed: unknown = JSON.parse(cleaned);
+    // Unwrap double-encoded JSON strings (e.g. "{\"query\":\"...\"}")
+    if (typeof parsed === "string") {
+      try {
+        parsed = JSON.parse(parsed);
+      } catch {
+        return {};
+      }
+    }
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? stripNullFields(parsed as Record<string, unknown>)
       : {};
   } catch {
     return {};
@@ -110,30 +137,49 @@ function resolveUpdatesFromArgs(args: Record<string, unknown>): Record<string, u
 }
 
 /**
- * Repair flaky provider tool calls — especially add_contact missing `name`
- * (common with HuggingFace-routed MiniMax and similar models).
+ * Repair flaky provider tool calls across Grok, Venice (GLM/Llama), Abliteration
+ * (DeepSeek/GLM), and BYOK providers:
+ * 1. Normalize tool names (`functions.foo` -> `foo`, trim whitespace).
+ * 2. Repair fenced/double-encoded/empty JSON and strip `null` optional fields.
+ * 3. Recover missing contact fields on add_contact / delete_contact / update_contact.
  */
 export const repairKingdomToolCall: ToolCallRepairFunction<ToolSet> = async ({
   toolCall,
+  tools,
   messages,
 }) => {
   const userText = lastUserText(messages as RepairMessage[]);
-  const args = parseToolInput(toolCall.input);
 
-  if (toolCall.toolName === "add_contact") {
-    const existing = resolveNameFromArgs(args);
-    if (existing) return null;
-
-    const fromUser = extractContactNameFromText(userText);
-    if (!fromUser) return null;
-
-    return {
-      ...toolCall,
-      input: JSON.stringify({ ...args, name: fromUser }),
-    };
+  // 1. Normalize tool name (e.g., "functions.account_query" -> "account_query")
+  let normalizedName = toolCall.toolName.trim();
+  if (!(normalizedName in tools)) {
+    const stripped = normalizedName.replace(/^(?:functions|tools?)\./i, "").trim();
+    if (stripped in tools) {
+      normalizedName = stripped;
+    }
   }
 
-  if (toolCall.toolName === "delete_contact") {
+  const args = parseToolInput(toolCall.input);
+  const normalizedInput = JSON.stringify(args);
+  const baseChanged =
+    normalizedName !== toolCall.toolName ||
+    normalizedInput !== (toolCall.input ?? "").trim();
+
+  if (normalizedName === "add_contact") {
+    const existing = resolveNameFromArgs(args);
+    if (!existing) {
+      const fromUser = extractContactNameFromText(userText);
+      if (fromUser) {
+        return {
+          ...toolCall,
+          toolName: normalizedName,
+          input: JSON.stringify({ ...args, name: fromUser }),
+        };
+      }
+    }
+  }
+
+  if (normalizedName === "delete_contact") {
     const contactName = resolveNameFromArgs(args);
     const fromUser = extractContactDeleteFromText(userText);
     const patched: Record<string, unknown> = { ...args };
@@ -141,16 +187,19 @@ export const repairKingdomToolCall: ToolCallRepairFunction<ToolSet> = async ({
     if (!contactName && fromUser) patched.contactName = fromUser;
 
     const changed =
-      patched.target !== args.target || patched.contactName !== args.contactName;
-    if (!changed) return null;
-
-    return {
-      ...toolCall,
-      input: JSON.stringify(patched),
-    };
+      baseChanged ||
+      patched.target !== args.target ||
+      patched.contactName !== args.contactName;
+    if (changed) {
+      return {
+        ...toolCall,
+        toolName: normalizedName,
+        input: JSON.stringify(patched),
+      };
+    }
   }
 
-  if (toolCall.toolName === "update_contact") {
+  if (normalizedName === "update_contact") {
     const updates = resolveUpdatesFromArgs(args);
     const hasPhone =
       typeof updates.phone === "string" && String(updates.phone).trim().length > 0;
@@ -174,14 +223,24 @@ export const repairKingdomToolCall: ToolCallRepairFunction<ToolSet> = async ({
     }
 
     const changed =
+      baseChanged ||
       patched.target !== args.target ||
       patched.contactName !== args.contactName ||
       JSON.stringify(patched.updates ?? {}) !== JSON.stringify(args.updates ?? {});
-    if (!changed) return null;
+    if (changed) {
+      return {
+        ...toolCall,
+        toolName: normalizedName,
+        input: JSON.stringify(patched),
+      };
+    }
+  }
 
+  if (baseChanged && normalizedName in tools) {
     return {
       ...toolCall,
-      input: JSON.stringify(patched),
+      toolName: normalizedName,
+      input: normalizedInput,
     };
   }
 

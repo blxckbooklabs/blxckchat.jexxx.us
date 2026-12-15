@@ -25,6 +25,9 @@ export function providerSupportsVision(provider: string, model: string): boolean
   if (provider === 'openai' || provider === 'grok' || provider === 'openrouter' || provider === 'kingdom') {
     return VISION_MODEL_HINT.test(model);
   }
+  if (provider === 'abliteration') {
+    return !/large-v2|large$/i.test(model);
+  }
   if (provider === 'groq') {
     return /vision|llama-3\.2/i.test(model);
   }

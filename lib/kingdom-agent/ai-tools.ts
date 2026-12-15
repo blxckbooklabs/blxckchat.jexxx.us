@@ -4,15 +4,26 @@ import { resolveWebAccountSession } from "@/lib/kingdom-agent/web-session";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildConnectionContext, resolveConnection } from "@/lib/kingdom-agent/connection-context";
 
-/** Never hard-fail add_contact at schema validation — execute() returns a retry hint. */
+/** Strip null values on optional args (common with Venice GLM / Abliteration DeepSeek tool calls). */
+function stripNullArgs(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (v !== null && v !== undefined) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+/** Never hard-fail tool calls on null optionals — execute() validates and returns retry hints. */
 function permissiveObjectSchema(parameters: Record<string, unknown>) {
   return jsonSchema(parameters as never, {
     validate: (value) => ({
       success: true,
-      value:
-        typeof value === "object" && value !== null
-          ? (value as Record<string, unknown>)
-          : {},
+      value: stripNullArgs(value),
     }),
   });
 }
@@ -61,12 +72,10 @@ export async function buildKingdomAiTools(): Promise<ToolSet> {
   const tools: ToolSet = {};
 
   for (const t of registry) {
-    const inputSchema =
-      t.name === "add_contact" ||
-      t.name === "update_contact" ||
-      t.name === "delete_contact"
-        ? permissiveObjectSchema(t.parameters)
-        : jsonSchema(t.parameters as never);
+    // Use null-stripping permissive object validation for all CLI tools so
+    // Grok, Venice (GLM/Llama), and Abliteration (DeepSeek/GLM) never crash
+    // when emitting `null` for omitted optional parameters.
+    const inputSchema = permissiveObjectSchema(t.parameters);
 
     tools[t.name] = tool({
       description: t.description,

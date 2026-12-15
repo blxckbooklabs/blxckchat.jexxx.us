@@ -11,7 +11,7 @@ Owned by the JEXXXUS Ecosystem team (Supreme Authority).
 ## 3. Local Contracts
 
 - **Framework**: Built on Next.js 16.1.6, React 19.2.4, Motion 12.34.3, and Tailwind CSS v4.2.0.
-- **AI Providers & Models**: Platform-native AI is the default for signed-in users: **xAI Grok** (`XAI_API` / `XAI_API_KEY`, default `grok-4-fast`) with **Venice AI** (`VENICE_AI_API` / `VENICE_API_KEY`, default `zai-org-glm-5-2`) as native fallback. Server keys only; users never enter one. BYOK (25+ models across 10 providers) remains available in JEXXXUS | CLI for power users, not in the signed-in web UI.
+- **AI Providers & Models**: Platform-native AI is the default for signed-in users: **xAI Grok** (`XAI_API` / `XAI_API_KEY`, default `grok-4-fast`), **Venice AI** (`VENICE_AI_API` / `VENICE_API_KEY`, default `zai-org-glm-5-2`), and **Abliteration** (`ABLITERATION_API`, `https://api.abliteration.ai/v1`, default `abliterated-model-large-flash`). Server keys only; users never enter one. BYOK (25+ models across 10+ providers) remains available in JEXXXUS | CLI for power users, not in the signed-in web UI.
 - **Authentication**: Clerk OAuth with Vercel Edge runtime compatibility. Sharing session cookies automatically across `*.jexxx.us` subdomains.
 - **Database Schema**: Chat history and project domains are stored in public schema tables:
   - `public.blxckchat_projects`
