@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { resolveWebAccountSession } from "@/lib/kingdom-agent/web-session";
+import { getServerUserIdFromRequest } from "@/lib/serverAuth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { miniCorsHeaders } from "@/lib/mini-cors";
 
@@ -20,9 +20,8 @@ export async function OPTIONS(req: Request) {
 /** The signed-in user's connections, for the chat's connection picker. Owner-scoped. */
 export async function GET(req: Request) {
   const corsHeaders = miniCorsHeaders(req.headers.get("origin"));
-  const session = await resolveWebAccountSession();
-  const s = session as { userId?: string } | null;
-  if (!s?.userId) {
+  const userId = await getServerUserIdFromRequest(req);
+  if (!userId) {
     return NextResponse.json(
       { error: "Authentication Required" },
       { status: 401, headers: corsHeaders },
@@ -33,7 +32,7 @@ export async function GET(req: Request) {
     .schema("api")
     .from("contacts")
     .select("id, name")
-    .eq("user_id", s.userId)
+    .eq("user_id", userId)
     .order("name", { ascending: true })
     .limit(500);
   if (error) {
