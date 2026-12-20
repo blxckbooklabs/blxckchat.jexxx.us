@@ -50,3 +50,5 @@ vendor/jexxxus-cli/.git/
 
 # clerk configuration (can include secrets)
 /.clerk/
+
+.deepsec/
