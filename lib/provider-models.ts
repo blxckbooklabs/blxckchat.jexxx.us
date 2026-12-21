@@ -2,6 +2,7 @@
  * Live model discovery for BYOK cloud providers.
  * Endpoints aligned with jexxx.us-cli catalog, Bolt DIY, and Open WebUI.
  */
+import { assertSafeOllamaUrl } from '@/lib/url-safety';
 
 export type ModelsProvider =
   | 'openai'
@@ -89,8 +90,12 @@ function mergeWithFallback(provider: ModelsProvider, live: string[]): string[] {
 async function fetchJson(url: string, init?: RequestInit): Promise<unknown> {
   const res = await fetch(url, {
     ...init,
+    redirect: 'manual',
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
+  if (res.status >= 300 && res.status < 400) {
+    throw new Error(`Unexpected redirect from provider (${res.status})`);
+  }
   const text = await res.text();
   let data: unknown;
   try {
@@ -99,15 +104,7 @@ async function fetchJson(url: string, init?: RequestInit): Promise<unknown> {
     throw new Error(`Invalid response from provider (${res.status})`);
   }
   if (!res.ok) {
-    const err = data as {
-      error?: { message?: string } | string;
-      message?: string;
-    };
-    const msg =
-      (typeof err?.error === 'object' ? err.error?.message : err?.error) ||
-      err?.message ||
-      text.slice(0, 240);
-    throw new Error(`${res.status}: ${msg}`);
+    throw new Error(`Provider request failed (${res.status})`);
   }
   return data;
 }
@@ -295,8 +292,8 @@ async function fetchOpenRouterModels(key?: string): Promise<string[]> {
 }
 
 async function fetchOllamaModels(url: string): Promise<string[]> {
-  const root = url
-    .trim()
+  const validated = await assertSafeOllamaUrl(url);
+  const root = validated
     .replace(/\/api$/, '')
     .replace(/\/v1$/, '')
     .replace(/\/$/, '');

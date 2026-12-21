@@ -25,6 +25,8 @@ import {
 } from "@/lib/chat-payload-limits";
 import { normalizeMessagesForApiPayload } from "@/lib/normalize-agent-payload";
 import { miniCorsHeaders } from "@/lib/mini-cors";
+import { assertSafeOllamaUrl } from "@/lib/url-safety";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 function getAgentCorsHeaders(origin: string | null) {
   return {
@@ -54,6 +56,25 @@ export async function POST(req: Request) {
           signature: "♡ BLXCKCHAT Kingdom Agent",
         }),
         { status: 401, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
+    }
+
+    const rl = checkRateLimit(`agent:${sessionResult.session.creds.userId}`, 30, 60_000);
+    if (!rl.allowed) {
+      return new Response(
+        JSON.stringify({
+          error: "Rate Limited",
+          message: "Too many agent requests. Please wait a moment and try again.",
+          signature: "♡ BLXCKCHAT Kingdom Agent",
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+            "Retry-After": String(rl.retryAfterSeconds),
+            ...corsHeaders,
+          },
+        },
       );
     }
 
@@ -95,6 +116,21 @@ export async function POST(req: Request) {
     let resolvedModel = model || providerConfig.defaultModel;
     let apiKey = req.headers.get(providerConfig.keyHeader);
     let nativeFallback: NativeCredentialEntry | null = null;
+
+    if (providerKey === "ollama") {
+      try {
+        apiKey = await assertSafeOllamaUrl(apiKey ?? "");
+      } catch (urlErr) {
+        return new Response(
+          JSON.stringify({
+            error: "Invalid Ollama URL",
+            message: urlErr instanceof Error ? urlErr.message : "Invalid Ollama URL",
+            signature: "♡ BLXCKCHAT Kingdom Agent",
+          }),
+          { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
+        );
+      }
+    }
 
     if (!apiKey && providerKey !== "bonsai" && providerKey !== "ollama") {
       const preferredNative =
@@ -232,11 +268,10 @@ export async function POST(req: Request) {
     );
   } catch (error) {
     console.error("[Kingdom Agent] Error:", error);
-    const message = error instanceof Error ? error.message : String(error);
     return new Response(
       JSON.stringify({
         error: "Agent Failed",
-        message,
+        message: "The Kingdom Agent encountered an error while processing your request. Please try again.",
         signature: "♡ BLXCKCHAT Kingdom Agent",
       }),
       { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } },

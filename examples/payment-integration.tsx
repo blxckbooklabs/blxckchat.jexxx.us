@@ -145,9 +145,10 @@ export function PaymentButton({ tierId, userId, className }: SubscribeButtonProp
 
 // Example: Feature gating based on tier
 export function requireTier(tierId: string, userTier: string): boolean {
-  const tiers = ['basic-bittie', 'mistress', 'concu-bae-bae', 'mid-wife'];
+  const tiers = ['free', 'devotee', 'whale', 'melchizedek'];
   const userTierIndex = tiers.indexOf(userTier);
   const requiredTierIndex = tiers.indexOf(tierId);
+  if (userTierIndex === -1 || requiredTierIndex === -1) return false;
   
   return userTierIndex >= requiredTierIndex;
 }

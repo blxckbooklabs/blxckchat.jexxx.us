@@ -29,9 +29,7 @@ function verifyOpts(secretKey: string) {
 type ClerkMetadataRecord = Record<string, unknown> | null | undefined;
 
 function isTruthy(value: unknown): boolean {
-  if (typeof value === 'boolean') return value;
-  if (typeof value === 'string') return ['1', 'true', 'yes', 'admin'].includes(value.trim().toLowerCase());
-  return false;
+  return value === true;
 }
 
 function parseAdminAllowlist(): Set<string> {
@@ -182,7 +180,7 @@ export async function getServerAuthSessionFromRequest(
  * Server-side admin check.
  * Priority:
  *  1) Explicit allowlist via BLXCKCHAT_ADMIN_USER_IDS / ADMIN_USER_IDS
- *  2) Clerk metadata role/flags (public/private/unsafe)
+ *  2) Clerk server-managed metadata role/flags (publicMetadata / privateMetadata only; never client-writable unsafeMetadata)
  */
 export async function isServerAdminUser(userId: string | null): Promise<boolean> {
   if (!userId) return false;
@@ -200,10 +198,8 @@ export async function isServerAdminUser(userId: string | null): Promise<boolean>
     return (
       hasAdminRole(user.publicMetadata as ClerkMetadataRecord) ||
       hasAdminRole(user.privateMetadata as ClerkMetadataRecord) ||
-      hasAdminRole(user.unsafeMetadata as ClerkMetadataRecord) ||
       hasAdminFlag(user.publicMetadata as ClerkMetadataRecord) ||
-      hasAdminFlag(user.privateMetadata as ClerkMetadataRecord) ||
-      hasAdminFlag(user.unsafeMetadata as ClerkMetadataRecord)
+      hasAdminFlag(user.privateMetadata as ClerkMetadataRecord)
     );
   } catch (error) {
     console.warn('[Auth] Admin metadata lookup failed:', error);

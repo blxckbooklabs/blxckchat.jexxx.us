@@ -21,21 +21,26 @@ import {
   type IncomingChatMessage,
 } from '@/lib/chat-message-normalizer';
 import { stripSpicyCanon } from '@/lib/spicy-mode';
+import { miniCorsHeaders } from '@/lib/mini-cors';
+import { assertSafeOllamaUrl, assertSafeOllamaUrlSync } from '@/lib/url-safety';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60; // Extend Vercel timeout for slow Web Search requests
 
-// CORS headers for cross-origin requests
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key, X-Provider, x-openai-key, x-grok-key, x-gemini-key, x-kimi-key, x-groq-key, x-openrouter-key, x-kingdom-key, x-anthropic-key, x-ollama-url',
-};
+// Allowlisted CORS headers for JEXXXUS origins
+function getChatCorsHeaders(origin: string | null) {
+  return {
+    ...miniCorsHeaders(origin),
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key, X-Provider, x-openai-key, x-grok-key, x-gemini-key, x-kimi-key, x-groq-key, x-openrouter-key, x-kingdom-key, x-anthropic-key, x-ollama-url',
+  };
+}
 
 export async function OPTIONS(req: Request) {
   return new Response(null, { 
     status: 204, 
-    headers: corsHeaders 
+    headers: getChatCorsHeaders(req.headers.get('origin')) 
   });
 }
 
@@ -82,7 +87,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Ollama',
     keyHeader: 'x-ollama-url', // We use URL here instead of key, but handled via the apiKey parameter as host
     createProvider: (url: string) => {
-      let host = url ? url.trim() : 'http://localhost:11434';
+      let host = assertSafeOllamaUrlSync(url || '');
       if (!host.endsWith('/v1')) {
         host = host.replace(/\/$/, '');
         if (host.endsWith('/api')) {
@@ -169,7 +174,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Hugging Face',
     keyHeader: 'x-kingdom-key',
     createProvider: (apiKey: string) => createOpenAI({
-      apiKey: apiKey || process.env.HF_TOKEN || '',
+      apiKey,
       baseURL: HF_INFERENCE_ROUTER_BASE,
       compatibility: 'compatible',
     } as any),
@@ -179,7 +184,20 @@ const PROVIDERS: Record<string, ProviderConfig> = {
 };
 
 export async function POST(req: Request) {
+  const corsHeaders = getChatCorsHeaders(req.headers.get('origin'));
   try {
+    const rl = checkRateLimit(`chat:${getClientIp(req)}`, 30, 60_000);
+    if (!rl.allowed) {
+      return new Response(JSON.stringify({
+        error: 'Rate Limited',
+        message: 'Too many requests. Please slow down and try again shortly.',
+        signature: '♡💦 Luna Verde'
+      }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': String(rl.retryAfterSeconds), ...corsHeaders },
+      });
+    }
+
     console.log('🌙 Luna Verde: Received BYOK request');
     
     const body: ChatRequest = await req.json();
@@ -217,7 +235,22 @@ export async function POST(req: Request) {
     }
 
     // Extract API key from custom header
-    const apiKey = req.headers.get(providerConfig.keyHeader);
+    let apiKey = req.headers.get(providerConfig.keyHeader);
+
+    if (provider === 'ollama') {
+      try {
+        apiKey = await assertSafeOllamaUrl(apiKey || '');
+      } catch (urlErr) {
+        return new Response(JSON.stringify({
+          error: 'Invalid Ollama URL',
+          message: urlErr instanceof Error ? urlErr.message : 'Invalid Ollama URL',
+          signature: '♡💦 Luna Verde'
+        }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        });
+      }
+    }
     
     if (!apiKey && provider !== 'bonsai' && provider !== 'ollama') {
       console.error(`🌙 Luna Verde: Missing ${providerConfig.keyHeader} header`);
@@ -493,11 +526,10 @@ Keep the veil intact — no backend details, only erotic authority and elevation
         });
       } catch (genError) {
         console.error('🌙 Luna Verde: generateText failed:', genError);
-        const errorMessage = genError instanceof Error ? genError.message : String(genError);
         
         return new Response(JSON.stringify({
           error: 'Generation Failed',
-          message: errorMessage,
+          message: 'Failed to generate a response from the selected provider. Verify your API key and model.',
           provider: providerConfig.name,
           model: selectedModel,
           signature: '♡💦 Luna Verde'
@@ -549,8 +581,8 @@ Keep the veil intact — no backend details, only erotic authority and elevation
     console.error('[JEXXXUS AI Gateway] Error:', error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     
-    // Check for common API errors
-    let userMessage = errorMessage;
+    // Check for common API errors without reflecting raw internal/fetch details
+    let userMessage = 'Failed to complete your request. Please check your provider configuration and try again.';
     if (errorMessage.includes('incorrect api key')) {
       userMessage = 'Invalid API key. Please check your key and try again.';
     } else if (errorMessage.includes('insufficient_quota') || errorMessage.includes('rate limit')) {

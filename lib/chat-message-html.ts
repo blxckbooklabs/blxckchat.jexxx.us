@@ -51,7 +51,9 @@ function linkifyPlainUrls(text: string, currentHost?: string): string {
   return text.replace(URL_PATTERN, (url) => {
     const trailing = url.match(/[.,;:!?)]+$/)?.[0] ?? "";
     const core = trailing ? url.slice(0, -trailing.length) : url;
-    return `${renderAnchor(core, core, currentHost)}${escapeHtml(trailing)}`;
+    // Unescape '&amp;' introduced by prior escapeHtml() so query params are not double-escaped.
+    const rawCore = core.replace(/&amp;/g, "&");
+    return `${renderAnchor(rawCore, rawCore, currentHost)}${escapeHtml(trailing)}`;
   });
 }
 
@@ -66,10 +68,12 @@ export function formatChatMessageHtml(
   if (!raw) return "";
 
   const placeholders: string[] = [];
+  const nonce = Math.random().toString(36).slice(2, 10);
+  const tokenFor = (idx: number) => `\u0000LINK_${nonce}_${idx}\u0000`;
   let working = raw;
 
   working = working.replace(MARKDOWN_LINK_PATTERN, (_match, label: string, href: string) => {
-    const token = `@@LINK${placeholders.length}@@`;
+    const token = tokenFor(placeholders.length);
     placeholders.push(renderAnchor(label, href, currentHost));
     return token;
   });
@@ -79,7 +83,7 @@ export function formatChatMessageHtml(
   working = linkifyPlainUrls(working, currentHost);
 
   for (let i = 0; i < placeholders.length; i++) {
-    working = working.replace(`@@LINK${i}@@`, placeholders[i]);
+    working = working.replace(tokenFor(i), () => placeholders[i]);
   }
 
   return working.replace(/\n/g, "<br />");

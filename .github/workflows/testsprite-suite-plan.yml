@@ -37,7 +37,11 @@ jobs:
     if: |
       github.event_name == 'pull_request' ||
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request != null)
+      (
+        github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request != null &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+      )
     runs-on: ubuntu-latest
 
     steps:
@@ -87,15 +91,24 @@ jobs:
               per_page: 100,
             });
 
+            const trustedAssociations = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+            const isTrusted = (item) => trustedAssociations.has(item && item.author_association);
+
             const payload = {
               pull_number: pullNumber,
               labels: pr.data.labels.map(label => label.name),
               title: pr.data.title,
-              pr_body: pr.data.body || '',
+              pr_body: isTrusted(pr.data) ? (pr.data.body || '') : '',
               changed_files: files.map(file => file.filename),
               comments: [
-                ...comments.map(comment => comment.body || ''),
-                ...reviews.map(review => review.body || ''),
+                ...comments.filter(isTrusted).map(comment => ({
+                  body: comment.body || '',
+                  author_association: comment.author_association,
+                })),
+                ...reviews.filter(isTrusted).map(review => ({
+                  body: review.body || '',
+                  author_association: review.author_association,
+                })),
               ],
             };
 

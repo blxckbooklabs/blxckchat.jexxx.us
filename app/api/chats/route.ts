@@ -59,12 +59,14 @@ export async function GET(req: Request) {
       
     if (error) {
       if (process.env.NODE_ENV === 'development') return NextResponse.json([], { headers: corsHeaders(origin) });
-      return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders(origin) });
+      console.error('[Chats API] GET error:', error);
+      return NextResponse.json({ error: 'Failed to load chats' }, { status: 500, headers: corsHeaders(origin) });
     }
     return NextResponse.json(data, { headers: corsHeaders(origin) });
   } catch (e) {
     if (process.env.NODE_ENV === 'development') return NextResponse.json([], { headers: corsHeaders(origin) });
-    return NextResponse.json({ error: String(e) }, { status: 500, headers: corsHeaders(origin) });
+    console.error('[Chats API] GET exception:', e);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: corsHeaders(origin) });
   }
 }
 
@@ -109,7 +111,8 @@ export async function POST(req: Request) {
         const mockChat = { id: `mock_chat_${Date.now()}`, project_id: projectId, title, messages, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), custom_instructions };
         return NextResponse.json(mockChat, { headers: corsHeaders(origin) });
       }
-      return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders(origin) });
+      console.error('[Chats API] POST error:', error);
+      return NextResponse.json({ error: 'Failed to create chat' }, { status: 500, headers: corsHeaders(origin) });
     }
     return NextResponse.json(data, { headers: corsHeaders(origin) });
   } catch (e) {
@@ -117,7 +120,8 @@ export async function POST(req: Request) {
        const mockChat = { id: `mock_chat_${Date.now()}`, project_id: projectId, title, messages, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), custom_instructions };
        return NextResponse.json(mockChat, { headers: corsHeaders(origin) });
     }
-    return NextResponse.json({ error: String(e) }, { status: 500, headers: corsHeaders(origin) });
+    console.error('[Chats API] POST exception:', e);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: corsHeaders(origin) });
   }
 }
 
@@ -164,7 +168,10 @@ export async function PUT(req: Request) {
     .select()
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders(origin) });
+  if (error) {
+    console.error('[Chats API] PUT error:', error);
+    return NextResponse.json({ error: 'Failed to update chat' }, { status: 500, headers: corsHeaders(origin) });
+  }
   return NextResponse.json(data, { headers: corsHeaders(origin) });
 }
 
@@ -204,6 +211,9 @@ export async function DELETE(req: Request) {
     .delete()
     .eq('id', id);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders(origin) });
+  if (error) {
+    console.error('[Chats API] DELETE error:', error);
+    return NextResponse.json({ error: 'Failed to delete chat' }, { status: 500, headers: corsHeaders(origin) });
+  }
   return NextResponse.json({ success: true }, { headers: corsHeaders(origin) });
 }

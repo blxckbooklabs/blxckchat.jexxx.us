@@ -4,6 +4,23 @@ import { resolveWebAccountSession } from "@/lib/kingdom-agent/web-session";
 import type { AuthenticatedAccountSession } from "@/lib/kingdom-agent/types";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { buildConnectionContext, resolveConnection } from "@/lib/kingdom-agent/connection-context";
+import { safeFetchBuffer } from "@/lib/url-safety";
+
+/**
+ * CLI-only tools that access the host filesystem or operator-level credentials
+ * must never be exposed on the multi-tenant web agent surface.
+ */
+const WEB_BLOCKED_CLI_TOOLS = new Set([
+  "read_local_file",
+  "write_local_file",
+  "edit_local_file",
+  "export_vault",
+  "sync_export_file",
+  "import_contacts",
+  "send_notification",
+  "run_doctor",
+  "shell_exec",
+]);
 
 async function resolveSignedInToolUser(
   sessionOverride?: AuthenticatedAccountSession,
@@ -100,6 +117,7 @@ export async function buildKingdomAiTools(
   const tools: ToolSet = {};
 
   for (const t of registry) {
+    if (WEB_BLOCKED_CLI_TOOLS.has(t.name)) continue;
     // Use null-stripping permissive object validation for all CLI tools so
     // Grok, Venice (GLM/Llama), and Abliteration (DeepSeek/GLM) never crash
     // when emitting `null` for omitted optional parameters.
@@ -149,16 +167,19 @@ export async function buildKingdomAiTools(
 
         let buffer: Buffer;
         let contentType = kind === "video" ? "video/mp4" : "image/jpeg";
+        const MAX_VAULT_MEDIA_BYTES = 15 * 1024 * 1024;
         if (mediaUrl.startsWith("data:")) {
           const match = mediaUrl.match(/^data:([^;]+);base64,(.+)$/);
           if (!match) return "Error: Invalid data URL.";
           contentType = match[1];
           buffer = Buffer.from(match[2], "base64");
+          if (buffer.byteLength > MAX_VAULT_MEDIA_BYTES) {
+            return "Error: Media file exceeds maximum allowed size (15 MB).";
+          }
         } else {
-          const resp = await fetch(mediaUrl);
-          if (!resp.ok) return `Error fetching media (${resp.status}).`;
-          contentType = resp.headers.get("content-type") || contentType;
-          buffer = Buffer.from(await resp.arrayBuffer());
+          const fetched = await safeFetchBuffer(mediaUrl, MAX_VAULT_MEDIA_BYTES);
+          contentType = fetched.contentType || contentType;
+          buffer = fetched.buffer;
         }
 
         const ext = contentType.includes("png")
@@ -359,12 +380,44 @@ export async function buildKingdomAiTools(
         const admin = getSupabaseAdmin();
         const includeArchived = Boolean(args.includeArchived);
         const limit = Math.min(25, Math.max(1, Number(args.limit) || 10));
-        const { data: posts, error } = await admin
-          .from("profile_posts")
-          .select("id, user_id, body, visibility, media_kind, media_storage_path, archived_at, created_at")
-          .order("created_at", { ascending: false })
-          .limit(50);
-        if (error) return `Error listing feed posts: ${error.message}`;
+        const [postsRes, connectionsRes, grantsRes] = await Promise.all([
+          admin
+            .from("profile_posts")
+            .select("id, user_id, body, visibility, media_kind, media_storage_path, archived_at, created_at")
+            .order("created_at", { ascending: false })
+            .limit(50),
+          admin
+            .schema("api")
+            .from("contacts")
+            .select("linked_ecosystem_id")
+            .eq("user_id", userId)
+            .not("linked_ecosystem_id", "is", null),
+          admin
+            .from("vault_asset_grants")
+            .select("asset_id")
+            .eq("recipient_user_id", userId)
+            .is("revoked_at", null),
+        ]);
+        if (postsRes.error) return `Error listing feed posts: ${postsRes.error.message}`;
+        const posts = postsRes.data;
+        const connectedUserIds = new Set(
+          ((connectionsRes.data ?? []) as Array<{ linked_ecosystem_id: string | null }>)
+            .map((c) => c.linked_ecosystem_id)
+            .filter((id): id is string => Boolean(id)),
+        );
+        const grantedAssetIds = ((grantsRes.data ?? []) as Array<{ asset_id: string }>).map(
+          (g) => g.asset_id,
+        );
+        const grantedStoragePaths = new Set<string>();
+        if (grantedAssetIds.length > 0) {
+          const { data: grantedAssets } = await admin
+            .from("vault_assets")
+            .select("storage_path")
+            .in("id", grantedAssetIds);
+          for (const a of (grantedAssets ?? []) as Array<{ storage_path: string | null }>) {
+            if (a.storage_path) grantedStoragePaths.add(a.storage_path);
+          }
+        }
         const list = ((posts ?? []) as Array<{
           id: string;
           user_id: string;
@@ -376,7 +429,13 @@ export async function buildKingdomAiTools(
           created_at: string;
         }>).filter((p) => {
           if (p.archived_at) return includeArchived && p.user_id === userId;
-          return true;
+          if (p.user_id === userId) return true;
+          if (p.visibility === "public") return true;
+          if (p.visibility === "connections") return connectedUserIds.has(p.user_id);
+          if (p.visibility === "exclusive") {
+            return Boolean(p.media_storage_path && grantedStoragePaths.has(p.media_storage_path));
+          }
+          return false;
         });
         const authorIds = Array.from(new Set(list.map((p) => p.user_id)));
         const postIds = list.map((p) => p.id);
@@ -605,6 +664,9 @@ export async function buildKingdomAiTools(
         const myRoomIds = ((myMemberships ?? []) as Array<{ room_id: string }>).map(
           (m) => m.room_id,
         );
+        if (roomIdQ && !myRoomIds.includes(roomIdQ)) {
+          return "Error: You are not a member of that chat room.";
+        }
         let targetRoomIds = roomIdQ ? [roomIdQ] : myRoomIds;
 
         if (!roomIdQ && myRoomIds.length > 0 && (contactNameQ || contactIdQ)) {
@@ -977,6 +1039,15 @@ export async function buildKingdomAiTools(
           }
 
           if (targetRoomId) {
+            const { data: membership } = await admin
+              .from("chat_room_members")
+              .select("room_id")
+              .eq("room_id", targetRoomId)
+              .eq("user_id", s.userId)
+              .maybeSingle();
+            if (!membership) {
+              return "Error: You are not a member of that chat room.";
+            }
             const { data: sent, error: msgErr } = await admin
               .from("chat_messages")
               .insert({

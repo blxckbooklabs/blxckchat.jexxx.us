@@ -1,4 +1,4 @@
-/** Unwrap AI SDK / provider errors into a user-visible message with HTTP context. */
+/** Unwrap AI SDK / provider errors into a safe user-visible message without leaking raw upstream bodies. */
 export function formatKingdomAgentError(
   err: unknown,
   provider?: string,
@@ -13,29 +13,30 @@ export function formatKingdomAgentError(
       responseBody?: string;
       data?: { error?: { message?: string } };
     };
-    let message = extended.message || "AI request failed";
-    if (extended.data?.error?.message) {
-      message = extended.data.error.message;
-    }
+    const rawMessage = extended.data?.error?.message || extended.message || "AI request failed";
     const status =
       typeof extended.statusCode === "number" ? extended.statusCode : undefined;
-    const body =
-      typeof extended.responseBody === "string"
-        ? extended.responseBody.slice(0, 280)
-        : undefined;
+
     if (
       /generate_content_free_tier_requests|RESOURCE_EXHAUSTED|quota exceeded/i.test(
-        message,
+        rawMessage,
       ) &&
       (provider?.toLowerCase().includes("gemini") || /gemini/i.test(model ?? ""))
     ) {
       return `${prefix}Your BYOK Google AI Studio API key hit its Free Tier daily request limit for this model (preview models are capped at 20 req/day on Free Tier, separate from Antigravity/Workspace credits). Switch to gemini-2.5-flash in the header model picker or link a paid billing account in Google AI Studio.`;
     }
-    if (status || body) {
-      return `${prefix}${message}${status ? ` [HTTP ${status}]` : ""}${body ? ` — ${body}` : ""}`;
+
+    if (status === 401 || status === 403) {
+      return `${prefix}Provider authentication failed [HTTP ${status}].`;
     }
-    return `${prefix}${message}`;
+    if (status === 429) {
+      return `${prefix}Provider rate limit reached [HTTP 429]. Please try again shortly.`;
+    }
+    if (status && status >= 500) {
+      return `${prefix}Upstream provider is temporarily unavailable [HTTP ${status}].`;
+    }
+    return `${prefix}AI request failed${status ? ` [HTTP ${status}]` : ""}. Please try again.`;
   }
 
-  return `${prefix}${String(err)}`;
+  return `${prefix}AI request failed. Please try again.`;
 }

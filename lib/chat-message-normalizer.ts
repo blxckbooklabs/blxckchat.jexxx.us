@@ -1,6 +1,7 @@
 /**
  * Normalize BLXCKCHAT messages for Vercel AI SDK multimodal providers.
  */
+import { assertSafeExternalUrlSync } from '@/lib/url-safety';
 
 export type ApiChatRole = 'user' | 'assistant' | 'system';
 
@@ -34,15 +35,27 @@ export function providerSupportsVision(provider: string, model: string): boolean
   return false;
 }
 
-function normalizeImageData(url: string): { image: string; mimeType?: string } {
+const SAFE_IMAGE_MIME = /^image\/(?:png|jpeg|jpg|gif|webp|avif)$/i;
+
+function normalizeImageData(url: string): { image: string; mimeType?: string } | null {
   const trimmed = url.trim();
+  if (!trimmed) return null;
   if (trimmed.startsWith('data:')) {
     const match = trimmed.match(/^data:([^;]+);base64,(.+)$/);
-    if (match) {
-      return { image: trimmed, mimeType: match[1] };
+    if (match && SAFE_IMAGE_MIME.test(match[1])) {
+      return { image: trimmed, mimeType: match[1].toLowerCase() };
     }
+    return null;
   }
-  return { image: trimmed };
+  try {
+    const safeUrl = assertSafeExternalUrlSync(trimmed, {
+      requireHttps: true,
+      allowLocalhostInDev: false,
+    });
+    return { image: safeUrl.toString() };
+  } catch {
+    return null;
+  }
 }
 
 export function incomingContentToParts(
@@ -63,10 +76,15 @@ export function incomingContentToParts(
       parts.push({ type: 'text', text: p.text });
     } else if (p.type === 'image' && p.image) {
       const normalized = normalizeImageData(p.image);
+      if (!normalized) continue;
+      const safeMime =
+        typeof p.mimeType === 'string' && SAFE_IMAGE_MIME.test(p.mimeType.trim())
+          ? p.mimeType.trim().toLowerCase()
+          : normalized.mimeType;
       parts.push({
         type: 'image',
         image: normalized.image,
-        mimeType: p.mimeType || normalized.mimeType,
+        ...(safeMime ? { mimeType: safeMime } : {}),
       });
     }
   }

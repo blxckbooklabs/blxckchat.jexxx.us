@@ -43,9 +43,6 @@ export interface RunKingdomAgentResult {
   steps: number;
 }
 
-const TYPEWRITER_CHUNK = 4;
-const TYPEWRITER_DELAY_MS = 6;
-
 function lastUserText(messages: IncomingChatMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     if (messages[i].role !== "user") continue;
@@ -196,25 +193,9 @@ export function buildKingdomAgentInstantStream(text: string): ReadableStream<Uin
   });
 }
 
-/** Emit incremental deltas — clients append chunks (consumeTextStream). */
+/** Emit completed response without holding the serverless function open on artificial sleeps. */
 export function buildKingdomAgentTypewriterStream(text: string): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder();
-  const body = text.trim() || "♡ Task complete.";
-
-  return new ReadableStream({
-    async start(controller) {
-      let cursor = 0;
-      while (cursor < body.length) {
-        const next = Math.min(cursor + TYPEWRITER_CHUNK, body.length);
-        controller.enqueue(encoder.encode(body.slice(cursor, next)));
-        cursor = next;
-        if (cursor < body.length) {
-          await new Promise((resolve) => setTimeout(resolve, TYPEWRITER_DELAY_MS));
-        }
-      }
-      controller.close();
-    },
-  });
+  return buildKingdomAgentInstantStream(text);
 }
 
 export async function runKingdomAgentStreamResponse(
@@ -258,15 +239,7 @@ export async function runKingdomAgentStreamResponse(
           onProgress: emitProgress,
         });
         const body = result.text.trim() || "♡ Task complete.";
-        let cursor = 0;
-        while (cursor < body.length) {
-          const next = Math.min(cursor + TYPEWRITER_CHUNK, body.length);
-          controller.enqueue(encoder.encode(body.slice(cursor, next)));
-          cursor = next;
-          if (cursor < body.length) {
-            await new Promise((resolve) => setTimeout(resolve, TYPEWRITER_DELAY_MS));
-          }
-        }
+        controller.enqueue(encoder.encode(body));
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Agent stream failed";
         controller.enqueue(encoder.encode(`💕 Oops: ${msg}`));

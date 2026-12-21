@@ -258,7 +258,16 @@ def main() -> int:
     )
 
     changed_files: list[str] = context.get("changed_files", [])
-    text_blocks: list[str] = [context.get("pr_body", "")] + context.get("comments", [])
+    trusted_associations = {"OWNER", "MEMBER", "COLLABORATOR"}
+    raw_comments = context.get("comments", [])
+    trusted_comment_bodies: list[str] = []
+    for entry in raw_comments:
+        if isinstance(entry, dict):
+            if entry.get("author_association") in trusted_associations:
+                trusted_comment_bodies.append(str(entry.get("body") or ""))
+        elif isinstance(entry, str):
+            trusted_comment_bodies.append(entry)
+    text_blocks: list[str] = [context.get("pr_body", "")] + trusted_comment_bodies
 
     repo_evidence, global_evidence = parse_evidence_blocks(text_blocks, policy.get("evidence_comment_prefix", "testsprite-evidence:"))
     override_enabled = has_override(text_blocks, policy.get("override_comment_prefix", "override-testsprite:"))

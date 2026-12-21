@@ -43,7 +43,8 @@ export async function GET(req: Request) {
         const mockProject = { id: 'mock_project_0', user_id: userId, title: 'Sovereign Lab', custom_instructions: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), chats: [] };
         return NextResponse.json([mockProject], { headers: corsHeaders(origin) });
       }
-      return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders(origin) });
+      console.error('[Projects API] GET error:', error);
+      return NextResponse.json({ error: 'Failed to load projects' }, { status: 500, headers: corsHeaders(origin) });
     }
     return NextResponse.json(data, { headers: corsHeaders(origin) });
   } catch (e) {
@@ -51,7 +52,8 @@ export async function GET(req: Request) {
        const mockProject = { id: 'mock_project_0', user_id: userId, title: 'Sovereign Lab', custom_instructions: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), chats: [] };
        return NextResponse.json([mockProject], { headers: corsHeaders(origin) });
     }
-    return NextResponse.json({ error: String(e) }, { status: 500, headers: corsHeaders(origin) });
+    console.error('[Projects API] GET exception:', e);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: corsHeaders(origin) });
   }
 }
 
@@ -78,7 +80,8 @@ export async function POST(req: Request) {
         const mockProject = { id: `mock_${Date.now()}`, user_id: userId, title, custom_instructions, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
         return NextResponse.json(mockProject, { headers: corsHeaders(origin) });
       }
-      return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders(origin) });
+      console.error('[Projects API] POST error:', error);
+      return NextResponse.json({ error: 'Failed to create project' }, { status: 500, headers: corsHeaders(origin) });
     }
     return NextResponse.json(data, { headers: corsHeaders(origin) });
   } catch (e) {
@@ -86,7 +89,8 @@ export async function POST(req: Request) {
        const mockProject = { id: `mock_${Date.now()}`, user_id: userId, title, custom_instructions, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
        return NextResponse.json(mockProject, { headers: corsHeaders(origin) });
     }
-    return NextResponse.json({ error: String(e) }, { status: 500, headers: corsHeaders(origin) });
+    console.error('[Projects API] POST exception:', e);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: corsHeaders(origin) });
   }
 }
 
@@ -116,7 +120,10 @@ export async function PUT(req: Request) {
     .select()
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders(origin) });
+  if (error) {
+    console.error('[Projects API] PUT error:', error);
+    return NextResponse.json({ error: 'Failed to update project' }, { status: 500, headers: corsHeaders(origin) });
+  }
   return NextResponse.json(data, { headers: corsHeaders(origin) });
 }
 
@@ -139,6 +146,9 @@ export async function DELETE(req: Request) {
     .eq('id', id)
     .eq('user_id', userId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders(origin) });
+  if (error) {
+    console.error('[Projects API] DELETE error:', error);
+    return NextResponse.json({ error: 'Failed to delete project' }, { status: 500, headers: corsHeaders(origin) });
+  }
   return NextResponse.json({ success: true }, { headers: corsHeaders(origin) });
 }

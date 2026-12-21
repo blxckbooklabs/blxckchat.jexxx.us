@@ -36,7 +36,8 @@ export async function GET(req: Request) {
     .order("name", { ascending: true })
     .limit(500);
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders });
+    console.error("[Connections API] GET error:", error);
+    return NextResponse.json({ error: "Failed to load connections" }, { status: 500, headers: corsHeaders });
   }
   return NextResponse.json({ connections: data ?? [] }, { headers: corsHeaders });
 }

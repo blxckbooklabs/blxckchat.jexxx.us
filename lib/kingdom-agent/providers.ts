@@ -6,6 +6,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { createXai } from "@ai-sdk/xai";
 import { HF_INFERENCE_ROUTER_BASE } from "@/lib/provider-models";
 import type { ByokProviderId } from "@/lib/byok-settings-types";
+import { assertSafeOllamaUrlSync } from "@/lib/url-safety";
 
 export type AgentProvider = ByokProviderId | "venice" | "abliteration";
 
@@ -91,7 +92,7 @@ export const KINGDOM_PROVIDERS: Record<
     name: "Ollama",
     keyHeader: "x-ollama-url",
     createProvider: (url) => {
-      let host = url?.trim() || "http://localhost:11434";
+      let host = assertSafeOllamaUrlSync(url ?? "");
       if (!host.endsWith("/v1")) {
         host = host.replace(/\/$/, "");
         host = host.endsWith("/api") ? host.replace(/\/api$/, "/v1") : `${host}/v1`;
@@ -116,7 +117,7 @@ export const KINGDOM_PROVIDERS: Record<
     keyHeader: "x-kingdom-key",
     createProvider: (apiKey) =>
       createOpenAI({
-        apiKey: apiKey || process.env.HF_TOKEN || "",
+        apiKey,
         baseURL: HF_INFERENCE_ROUTER_BASE,
         compatibility: "compatible",
       } as never),

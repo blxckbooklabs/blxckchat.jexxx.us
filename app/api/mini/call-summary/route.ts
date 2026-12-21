@@ -4,6 +4,7 @@ import { getServerUserIdFromRequest } from "@/lib/serverAuth";
 import { resolveNativeBlxckchatPlan } from "@/lib/devotee-entitlement";
 import { miniCorsHeaders, miniOptionsResponse } from "@/lib/mini-cors";
 import { createKingdomModel } from "@/lib/kingdom-agent/providers";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -33,6 +34,14 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: "Unauthorized", message: "Sign in with the same Clerk account as BLXCKCHAT." },
       { status: 401, headers: cors },
+    );
+  }
+
+  const rl = checkRateLimit(`mini-call-summary:${userId}`, 15, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "RATE_LIMITED", message: "Too many summary requests. Please try again shortly." },
+      { status: 429, headers: { ...cors, "Retry-After": String(rl.retryAfterSeconds) } },
     );
   }
 

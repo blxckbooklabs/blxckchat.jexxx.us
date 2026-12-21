@@ -1,10 +1,10 @@
 // Sacred CCBill Webhook Handler
 // Processes adult-friendly payment notifications for the divine empire
 
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { clerkClient } from "@clerk/nextjs/server";
-import { getTierById, TIER_CONFIGS, SubscriptionTier } from "@/types/subscription";
+import { TIER_CONFIGS, SubscriptionTier } from "@/types/subscription";
 
 /**
  * CCBill Webhook Event Types
@@ -51,19 +51,44 @@ function mapCCBillStatus(status: string): string {
 }
 
 /**
- * Verifies CCBill webhook signature
+ * Verifies CCBill webhook HMAC-SHA256 signature in constant time.
+ * Fails closed whenever CCBILL_WEBHOOK_SECRET is not configured.
  */
-function verifyCCBillWebhook(body: string, signature: string | null): boolean {
-  // CCBill webhook verification implementation
-  // This would typically involve checking against a shared secret
-  // For now, we'll implement a basic check - replace with proper verification
-  
-  if (!signature) return false;
-  
-  // Implement proper CCBill webhook signature verification
-  // See CCBill documentation for specific implementation
-  
-  return true; // Simplified for now - implement properly!
+function verifyCCBillWebhook(body: string, signature: string | null): { ok: boolean; configured: boolean } {
+  const secret = process.env.CCBILL_WEBHOOK_SECRET?.trim();
+  if (!secret) {
+    return { ok: false, configured: false };
+  }
+  if (!signature) {
+    return { ok: false, configured: true };
+  }
+
+  const provided = signature.trim().replace(/^sha256=/i, "");
+  if (!provided) {
+    return { ok: false, configured: true };
+  }
+
+  const expectedHex = crypto.createHmac("sha256", secret).update(body, "utf8").digest("hex");
+  const expectedBuf = Buffer.from(expectedHex, "utf8");
+  const providedBuf = Buffer.from(provided.toLowerCase(), "utf8");
+
+  if (expectedBuf.length !== providedBuf.length) {
+    return { ok: false, configured: true };
+  }
+
+  return {
+    ok: crypto.timingSafeEqual(expectedBuf, providedBuf),
+    configured: true,
+  };
+}
+
+const MAX_REPLAY_WINDOW_MS = 5 * 60 * 1000;
+
+function isFreshTimestamp(rawTimestamp: unknown): boolean {
+  if (typeof rawTimestamp !== "string" || !rawTimestamp.trim()) return true;
+  const parsed = Date.parse(rawTimestamp);
+  if (!Number.isFinite(parsed)) return false;
+  return Math.abs(Date.now() - parsed) <= MAX_REPLAY_WINDOW_MS;
 }
 
 /**
@@ -73,11 +98,19 @@ function verifyCCBillWebhook(body: string, signature: string | null): boolean {
 export async function POST(request: NextRequest) {
   try {
     // Get webhook signature for verification
-    const signature = request.headers.get('ccbill-signature');
+    const signature = request.headers.get('ccbill-signature') ?? request.headers.get('x-ccbill-signature');
     const body = await request.text();
     
-    // Verify webhook signature
-    if (!verifyCCBillWebhook(body, signature)) {
+    // Verify webhook signature (fail closed if secret is unset)
+    const verification = verifyCCBillWebhook(body, signature);
+    if (!verification.configured) {
+      console.error('🌙 Luna Verde: CCBILL_WEBHOOK_SECRET is not configured — rejecting webhook');
+      return NextResponse.json(
+        { error: 'Webhook verification not configured' },
+        { status: 503 }
+      );
+    }
+    if (!verification.ok) {
       return NextResponse.json(
         { error: 'Invalid webhook signature' },
         { status: 401 }
@@ -85,6 +118,12 @@ export async function POST(request: NextRequest) {
     }
     
     const payload: CCBillWebhookPayload = JSON.parse(body);
+    if (!isFreshTimestamp(payload.timestamp)) {
+      return NextResponse.json(
+        { error: 'Stale webhook timestamp' },
+        { status: 401 }
+      );
+    }
     const { event_type, data } = payload;
     
     console.log('🌙 Luna Verde: CCBill webhook received', { event_type, data });

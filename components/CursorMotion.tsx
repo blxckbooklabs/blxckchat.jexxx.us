@@ -23,6 +23,19 @@ export default function CursorMotion({
   const trailX = useTransform(mouseX, (x) => x);
   const trailY = useTransform(mouseY, (y) => y);
 
+  // Hoisted droplet transforms to comply with React Rules of Hooks
+  const droplet0X = useTransform(trailX, (x) => x - 6);
+  const droplet0Y = useTransform(trailY, (y) => y - 4);
+  const droplet1X = useTransform(trailX, (x) => x + 7);
+  const droplet1Y = useTransform(trailY, (y) => y - 6);
+  const droplet2X = useTransform(trailX, (x) => x + 2);
+  const droplet2Y = useTransform(trailY, (y) => y + 8);
+  const droplets = [
+    { x: droplet0X, y: droplet0Y },
+    { x: droplet1X, y: droplet1Y },
+    { x: droplet2X, y: droplet2Y },
+  ];
+
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       mouseX.set(e.clientX);
@@ -102,13 +115,13 @@ export default function CursorMotion({
       </motion.div>
 
       {/* Milk droplets */}
-      {[...Array(3)].map((_, i) => (
+      {droplets.map((droplet, i) => (
         <motion.div
           key={i}
           className="fixed pointer-events-none z-30"
           style={{
-            x: useTransform(trailX, (x) => x + (Math.random() - 0.5) * 20),
-            y: useTransform(trailY, (y) => y + (Math.random() - 0.5) * 20),
+            x: droplet.x,
+            y: droplet.y,
           }}
           animate={{
             scale: [0, 1, 0],

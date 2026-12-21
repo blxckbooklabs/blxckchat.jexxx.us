@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -30,6 +31,14 @@ function resolveVoice(voice?: unknown): string {
 
 export async function POST(req: NextRequest) {
   try {
+    const rl = checkRateLimit(`tts:${getClientIp(req)}`, 20, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many audio requests. Please try again shortly." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } },
+      );
+    }
+
     const body = (await req.json().catch(() => ({}))) as {
       text?: unknown;
       voice?: unknown;
@@ -66,11 +75,9 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
+    console.error("[TTS API] Failed to generate audio:", err);
     return NextResponse.json(
-      {
-        error: "Failed to generate audio",
-        message: err instanceof Error ? err.message : String(err),
-      },
+      { error: "Failed to generate audio" },
       { status: 500 },
     );
   }

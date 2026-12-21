@@ -24,6 +24,7 @@ import {
   trimProjectInstructionsForApi,
 } from '@/lib/chat-payload-limits';
 import { normalizeMessagesForApiPayload } from '@/lib/normalize-agent-payload';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -50,6 +51,14 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: 'Unauthorized', message: 'Sign in with the same Clerk account as BLXCKCHAT.' },
       { status: 401, headers: cors },
+    );
+  }
+
+  const rl = checkRateLimit(`mini-agent:${userId}`, 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'RATE_LIMITED', message: 'Too many agent requests. Please wait a moment and try again.' },
+      { status: 429, headers: { ...cors, 'Retry-After': String(rl.retryAfterSeconds) } },
     );
   }
 
@@ -236,7 +245,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error: 'COMPLETION_FAILED',
-        message: error instanceof Error ? error.message : 'AI request failed',
+        message: 'AI request failed. Please try again shortly.',
       },
       { status: 500, headers: cors },
     );

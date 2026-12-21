@@ -19,7 +19,7 @@ function unwrapSettings(raw: string): UserByokSettings | null {
   }
 }
 
-const PROVIDERS_WITHOUT_KEY = new Set<ByokProviderId>(['kingdom']);
+const PROVIDERS_WITHOUT_KEY = new Set<ByokProviderId>();
 
 function hasUsableKey(provider: string, apiKey: unknown): boolean {
   if (PROVIDERS_WITHOUT_KEY.has(provider as ByokProviderId)) return true;

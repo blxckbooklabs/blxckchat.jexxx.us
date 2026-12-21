@@ -2,12 +2,27 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'crypt
 
 const SALT = 'blxckchat-byok-v1';
 
+let warnedFallback = false;
+
 function deriveKey(): Buffer {
-  const secret =
-    process.env.BYOK_SETTINGS_ENCRYPTION_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    'blxckchat-dev-only-key';
-  return scryptSync(secret, SALT, 32);
+  const dedicated = process.env.BYOK_SETTINGS_ENCRYPTION_KEY?.trim();
+  if (dedicated) {
+    return scryptSync(dedicated, SALT, 32);
+  }
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (serviceKey) {
+    if (!warnedFallback) {
+      warnedFallback = true;
+      console.warn(
+        '[BYOK Crypto] BYOK_SETTINGS_ENCRYPTION_KEY is not set; falling back to SUPABASE_SERVICE_ROLE_KEY. Configure a dedicated BYOK_SETTINGS_ENCRYPTION_KEY.',
+      );
+    }
+    return scryptSync(serviceKey, SALT, 32);
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('BYOK_SETTINGS_ENCRYPTION_KEY is required in production');
+  }
+  return scryptSync('blxckchat-dev-only-key', SALT, 32);
 }
 
 export function encryptSettingsPayload(plain: string): string {

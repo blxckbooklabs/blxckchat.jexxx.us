@@ -4,6 +4,8 @@ import { getServerUserIdFromRequest } from "@/lib/serverAuth";
 import { resolveNativeBlxckchatPlan } from "@/lib/devotee-entitlement";
 import { miniCorsHeaders, miniOptionsResponse } from "@/lib/mini-cors";
 import { createKingdomModel } from "@/lib/kingdom-agent/providers";
+import { assertSafeExternalUrl } from "@/lib/url-safety";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -28,6 +30,14 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: "Unauthorized", message: "Sign in with the same Clerk account as BLXCKCHAT." },
       { status: 401, headers: cors },
+    );
+  }
+
+  const rl = checkRateLimit(`mini-draft-post:${userId}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "RATE_LIMITED", message: "Too many draft requests. Please try again shortly." },
+      { status: 429, headers: { ...cors, "Retry-After": String(rl.retryAfterSeconds) } },
     );
   }
 
@@ -69,12 +79,27 @@ export async function POST(req: Request) {
     );
   }
 
+  let validatedMediaUrl: URL | null = null;
+  if (body.mediaKind === "photo" && body.mediaUrl) {
+    try {
+      validatedMediaUrl = await assertSafeExternalUrl(body.mediaUrl, {
+        requireHttps: true,
+        allowLocalhostInDev: false,
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "INVALID_MEDIA_URL", message: "Media URL must be a valid public HTTPS image URL." },
+        { status: 400, headers: cors },
+      );
+    }
+  }
+
   const attempts = [nativePlan.primary, ...(nativePlan.fallback ? [nativePlan.fallback] : [])];
   for (const attempt of attempts) {
     try {
       const targetModel =
         body.mediaKind === "photo" &&
-        body.mediaUrl &&
+        validatedMediaUrl &&
         attempt.provider === "grok" &&
         !/vision|grok-4/i.test(attempt.model)
           ? "grok-2-vision-1212"
@@ -82,7 +107,7 @@ export async function POST(req: Request) {
 
       const { model } = createKingdomModel(attempt.provider, attempt.apiKey, targetModel);
 
-      if (body.mediaKind === "photo" && body.mediaUrl) {
+      if (body.mediaKind === "photo" && validatedMediaUrl) {
         const result = await generateText({
           model,
           system: DRAFT_POST_SYSTEM_PROMPT,
@@ -91,7 +116,7 @@ export async function POST(req: Request) {
               role: "user",
               content: [
                 { type: "text", text: textParts.join("\n") },
-                { type: "image", image: new URL(body.mediaUrl) },
+                { type: "image", image: validatedMediaUrl },
               ],
             },
           ],
