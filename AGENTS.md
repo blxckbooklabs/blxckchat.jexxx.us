@@ -27,6 +27,7 @@ Owned by the JEXXXUS Ecosystem team (Supreme Authority).
 - **Operator Snapshot**: The vendored CLI operator identity includes BLXCKCHAT project/recent-chat context. It queries `blxckbook` (api schema) first, then falls back to `nxt` (public schema) because the web app writes `public.blxckchat_*` while the monorepo migration also defines `api.blxckchat_*`.
 - **Aesthetic**: Strictly adheres to the JEXXXUS visual identity system. Accent colors must utilize the brand pink (#ec4899/#db2777), Syncopate for headings/nav, IBM Plex Sans for body text, and VT323/Pinyon Script for specific branding accents. Orange, green, or purple accents are forbidden. Theme toggling cookie `jexxxus-theme` must sync real-time across the ecosystem.
 - **SEO & AEO**: Configured with dynamic `robots.ts` and `sitemap.ts` under `/app`. Meta description and structured JSON-LD data are kept optimized.
+- **Vercel Analytics + flags**: `<Analytics />` (`@vercel/analytics/next`) and `<FlagValues />` (`flags/react`) mounted in `app/layout.tsx`; flag `blxckchat-new-navigation` declared in `flags.ts` (default off). Signed-in chat sends `chat_message_sent` (provider + attachment count only, no message content/PII) via `lib/web-analytics.ts`; `lib/analytics.ts` remains the Supabase Divinity Analytics module.
 
 ## 4. Work Guidance
 

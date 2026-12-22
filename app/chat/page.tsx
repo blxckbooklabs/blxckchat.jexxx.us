@@ -15,6 +15,7 @@ import { AuthButton } from "@/components/AuthButton";
 import { showEmpireToast } from "@/components/EmpireToastHost";
 import { useChatStore, Message, MessageAttachment } from "@/store/useChatStore";
 import { formatChatMessageHtml } from "@/lib/chat-message-html";
+import { trackEvent } from "@/lib/web-analytics";
 import {
   consumeTextStream,
   parseAgentErrorResponse,
@@ -1437,6 +1438,13 @@ const [globalContext, setGlobalContext] = useState("");
         );
         return nextMessages;
       });
+
+      if (isSignedIn && !isRegenerating) {
+        trackEvent("chat_message_sent", {
+          provider: activeProvider,
+          attachments: currentStagedImages.length + stagedFiles.length,
+        });
+      }
 
       if (isSignedIn && currentChatId) {
         updateChatMessages(currentChatId, nextMessages);

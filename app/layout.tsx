@@ -1,4 +1,5 @@
 import { Analytics } from "@vercel/analytics/next";
+import { FlagValues } from "flags/react";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -13,6 +14,7 @@ import { KingdomThemeSync } from "@/components/KingdomThemeSync";
 import { PresenceBeacon } from "@/components/PresenceBeacon";
 import { ShootingStars } from "@/components/ShootingStars";
 import { EmpireToastHost } from "@/components/EmpireToastHost";
+import { newNavigation } from "@/flags";
 
 export const dynamic = "force-dynamic";
 
@@ -52,11 +54,12 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const newNavigationValue = await newNavigation();
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
@@ -133,6 +136,9 @@ gtag('config', '${process.env.NEXT_PUBLIC_GTAG_ID}');`,
             </DomainRouting>
           </div>
           <EmpireToastHost />
+          <FlagValues
+            values={{ "blxckchat-new-navigation": newNavigationValue }}
+          />
           <Analytics />
         </ClerkProvider>
       </body>
