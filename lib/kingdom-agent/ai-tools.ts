@@ -287,13 +287,25 @@ export async function buildKingdomAiTools(
             ? args.visibility
             : "connections";
         const admin = getSupabaseAdmin();
+        const mediaStoragePath = args.mediaStoragePath ? String(args.mediaStoragePath).trim() : null;
+        if (mediaStoragePath) {
+          const { data: ownedAsset } = await admin
+            .from("vault_assets")
+            .select("id")
+            .eq("user_id", userId)
+            .eq("storage_path", mediaStoragePath)
+            .maybeSingle();
+          if (!ownedAsset) {
+            return "Error: mediaStoragePath does not belong to the signed-in user's Vault.";
+          }
+        }
         const { data, error } = await admin
           .from("profile_posts")
           .insert({
             user_id: userId,
             body,
             visibility,
-            media_storage_path: args.mediaStoragePath ? String(args.mediaStoragePath) : null,
+            media_storage_path: mediaStoragePath,
             media_kind: args.mediaKind === "video" ? "video" : args.mediaKind === "photo" ? "photo" : null,
           })
           .select("id, body, visibility, created_at")
@@ -338,6 +350,29 @@ export async function buildKingdomAiTools(
         const rawList = Array.isArray(args.drafts) ? args.drafts : [];
         if (rawList.length === 0) return "Error: drafts array is required.";
         const admin = getSupabaseAdmin();
+        const requestedPaths = Array.from(
+          new Set(
+            rawList
+              .map((d: any) => (d?.mediaStoragePath ? String(d.mediaStoragePath).trim() : ""))
+              .filter(Boolean),
+          ),
+        );
+        if (requestedPaths.length > 0) {
+          const { data: ownedAssets } = await admin
+            .from("vault_assets")
+            .select("storage_path")
+            .eq("user_id", userId)
+            .in("storage_path", requestedPaths);
+          const ownedSet = new Set(
+            ((ownedAssets ?? []) as Array<{ storage_path: string | null }>)
+              .map((a) => a.storage_path)
+              .filter((p): p is string => Boolean(p)),
+          );
+          const unowned = requestedPaths.filter((p) => !ownedSet.has(p));
+          if (unowned.length > 0) {
+            return "Error: One or more mediaStoragePath values do not belong to the signed-in user's Vault.";
+          }
+        }
         const rows = rawList.map((d: any) => ({
           user_id: userId,
           body: String(d?.body || "").trim(),
@@ -345,7 +380,7 @@ export async function buildKingdomAiTools(
             d?.visibility === "public" || d?.visibility === "exclusive"
               ? d.visibility
               : "connections",
-          media_storage_path: d?.mediaStoragePath ? String(d.mediaStoragePath) : null,
+          media_storage_path: d?.mediaStoragePath ? String(d.mediaStoragePath).trim() : null,
           media_kind: d?.mediaKind === "video" ? "video" : d?.mediaKind === "photo" ? "photo" : null,
           media_title: d?.mediaTitle ? String(d.mediaTitle) : null,
         }));
@@ -389,9 +424,8 @@ export async function buildKingdomAiTools(
           admin
             .schema("api")
             .from("contacts")
-            .select("linked_ecosystem_id")
-            .eq("user_id", userId)
-            .not("linked_ecosystem_id", "is", null),
+            .select("user_id")
+            .eq("linked_ecosystem_id", userId),
           admin
             .from("vault_asset_grants")
             .select("asset_id")
@@ -400,9 +434,11 @@ export async function buildKingdomAiTools(
         ]);
         if (postsRes.error) return `Error listing feed posts: ${postsRes.error.message}`;
         const posts = postsRes.data;
+        // Require the AUTHOR to have linked this viewer as a connection so a
+        // caller cannot unilaterally spoof linked_ecosystem_id to read private posts.
         const connectedUserIds = new Set(
-          ((connectionsRes.data ?? []) as Array<{ linked_ecosystem_id: string | null }>)
-            .map((c) => c.linked_ecosystem_id)
+          ((connectionsRes.data ?? []) as Array<{ user_id: string | null }>)
+            .map((c) => c.user_id)
             .filter((id): id is string => Boolean(id)),
         );
         const grantedAssetIds = ((grantsRes.data ?? []) as Array<{ asset_id: string }>).map(
@@ -509,30 +545,57 @@ export async function buildKingdomAiTools(
         if (!postId) return "Error: postId is required.";
         const admin = getSupabaseAdmin();
 
-        if (action === "like") {
-          await admin.from("feed_post_likes").upsert(
-            {
-              post_id: postId,
-              user_id: s.userId,
-              actor_name: s.displayName || "Someone on JEXXXUS",
-              actor_avatar_url: s.avatarUrl || null,
-            },
-            { onConflict: "post_id,user_id" },
-          );
+        if (action === "like" || action === "save") {
           const { data: post } = await admin
             .from("profile_posts")
-            .select("user_id")
+            .select("id, user_id, visibility, archived_at, tagged_user_ids")
             .eq("id", postId)
             .maybeSingle();
-          if (post?.user_id && post.user_id !== s.userId) {
-            await admin.from("contact_notifications").insert({
-              recipient_user_id: post.user_id,
-              actor_user_id: s.userId,
-              actor_name: s.displayName || "Someone on JEXXXUS",
-              actor_avatar_url: s.avatarUrl || null,
-              kind: "post_like",
-              post_id: postId,
-            });
+          if (!post || post.archived_at) {
+            return "Error: Post not found or not accessible.";
+          }
+          let canView = post.user_id === s.userId || post.visibility === "public";
+          if (!canView && post.visibility === "connections") {
+            const { data: authorLink } = await admin
+              .schema("api")
+              .from("contacts")
+              .select("id")
+              .eq("user_id", post.user_id)
+              .eq("linked_ecosystem_id", s.userId)
+              .limit(1)
+              .maybeSingle();
+            canView = Boolean(authorLink);
+          } else if (!canView && post.visibility === "exclusive") {
+            canView = Array.isArray(post.tagged_user_ids) && post.tagged_user_ids.includes(s.userId);
+          }
+          if (!canView) {
+            return "Error: You do not have permission to interact with this post.";
+          }
+
+          if (action === "like") {
+            await admin.from("feed_post_likes").upsert(
+              {
+                post_id: postId,
+                user_id: s.userId,
+                actor_name: s.displayName || "Someone on JEXXXUS",
+                actor_avatar_url: s.avatarUrl || null,
+              },
+              { onConflict: "post_id,user_id" },
+            );
+            if (post.user_id && post.user_id !== s.userId) {
+              await admin.from("contact_notifications").insert({
+                recipient_user_id: post.user_id,
+                actor_user_id: s.userId,
+                actor_name: s.displayName || "Someone on JEXXXUS",
+                actor_avatar_url: s.avatarUrl || null,
+                kind: "post_like",
+                post_id: postId,
+              });
+            }
+          } else {
+            await admin
+              .from("feed_post_saves")
+              .upsert({ post_id: postId, user_id: s.userId }, { onConflict: "post_id,user_id" });
           }
         } else if (action === "unlike") {
           await admin
@@ -540,10 +603,6 @@ export async function buildKingdomAiTools(
             .delete()
             .eq("post_id", postId)
             .eq("user_id", s.userId);
-        } else if (action === "save") {
-          await admin
-            .from("feed_post_saves")
-            .upsert({ post_id: postId, user_id: s.userId }, { onConflict: "post_id,user_id" });
         } else if (action === "unsave") {
           await admin
             .from("feed_post_saves")
@@ -1012,6 +1071,27 @@ export async function buildKingdomAiTools(
               }
             }
             if (!targetRoomId) {
+              // Require verified mutual connection before creating a direct chat room
+              const [{ data: peerContact }, { data: peerVessel }] = await Promise.all([
+                admin
+                  .schema("api")
+                  .from("contacts")
+                  .select("id")
+                  .eq("user_id", peerId)
+                  .eq("linked_ecosystem_id", s.userId)
+                  .limit(1)
+                  .maybeSingle(),
+                admin
+                  .from("vessels")
+                  .select("id")
+                  .eq("user_id", peerId)
+                  .eq("linked_ecosystem_id", s.userId)
+                  .limit(1)
+                  .maybeSingle(),
+              ]);
+              if (!peerContact && !peerVessel) {
+                return "Error: Cannot start a direct chat room until this user has accepted your connection.";
+              }
               const { data: created, error: roomErr } = await admin
                 .from("chat_rooms")
                 .insert({ kind: "direct", created_by: s.userId })

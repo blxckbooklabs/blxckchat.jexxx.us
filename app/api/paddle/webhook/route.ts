@@ -48,6 +48,12 @@ function verifyPaddleWebhook(rawBody: string, signatureHeader: string | null): b
   const parsed = parsePaddleSignature(signatureHeader);
   if (!parsed) return false;
 
+  // Reject stale/replayed webhooks outside a 5-minute window
+  const tsNum = Number(parsed.ts);
+  if (!Number.isFinite(tsNum) || Math.abs(Math.floor(Date.now() / 1000) - tsNum) > 300) {
+    return false;
+  }
+
   const signedPayload = `${parsed.ts}:${rawBody}`;
   const expected = createHmac('sha256', secret).update(signedPayload).digest('hex');
 
