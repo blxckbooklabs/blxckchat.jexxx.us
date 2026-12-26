@@ -13,6 +13,7 @@ export const CLERK_AUTHORIZED_PARTIES = [
   'https://dxsh.blxckbook.jexxx.us',
   'https://nxt.jexxx.us',
   'https://dxsh.nxt.jexxx.us',
+  'https://secure.jexxx.us',
   'http://localhost:3000',
   'http://localhost:5173',
   'http://127.0.0.1:3000',
