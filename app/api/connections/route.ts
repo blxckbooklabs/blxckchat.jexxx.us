@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   const { data, error } = await admin
     .schema("api")
     .from("contacts")
-    .select("id, name")
+    .select("id, name, photo, linked_ecosystem_id")
     .eq("user_id", userId)
     .order("name", { ascending: true })
     .limit(500);
@@ -39,5 +39,43 @@ export async function GET(req: Request) {
     console.error("[Connections API] GET error:", error);
     return NextResponse.json({ error: "Failed to load connections" }, { status: 500, headers: corsHeaders });
   }
-  return NextResponse.json({ connections: data ?? [] }, { headers: corsHeaders });
+
+  const rows = (data ?? []) as Array<{
+    id: string;
+    name: string;
+    photo: string | null;
+    linked_ecosystem_id: string | null;
+  }>;
+
+  const ecosystemIds = Array.from(
+    new Set(
+      rows
+        .map((r) => r.linked_ecosystem_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  const avatarByUserId = new Map<string, string>();
+  if (ecosystemIds.length > 0) {
+    const { data: avatars } = await admin
+      .from("user_avatars")
+      .select("user_id, avatar_url")
+      .in("user_id", ecosystemIds);
+    for (const a of (avatars ?? []) as Array<{ user_id: string; avatar_url: string }>) {
+      if (a.user_id && a.avatar_url) {
+        avatarByUserId.set(a.user_id, a.avatar_url);
+      }
+    }
+  }
+
+  const connections = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    avatar_url:
+      (r.linked_ecosystem_id ? avatarByUserId.get(r.linked_ecosystem_id) : null) ||
+      r.photo ||
+      null,
+  }));
+
+  return NextResponse.json({ connections }, { headers: corsHeaders });
 }
