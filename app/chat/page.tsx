@@ -13,6 +13,7 @@ import { ZoomModal } from "@/components/ZoomModal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AuthButton } from "@/components/AuthButton";
 import { showEmpireToast } from "@/components/EmpireToastHost";
+import { ThemedConnectionPicker, type ConnectionOption } from "@/components/ThemedConnectionPicker";
 import { useChatStore, Message, MessageAttachment } from "@/store/useChatStore";
 import { formatChatMessageHtml } from "@/lib/chat-message-html";
 import { trackEvent } from "@/lib/web-analytics";
@@ -319,7 +320,7 @@ export default function ChatInterface() {
   const activeChat = activeProject?.chats?.find(c => c.id === currentChatId);
   const { isSignedIn, isLoaded, userId } = useAuth();
   // Connection picked for this message; its context is fetched by the agent (signed-in only).
-  const [connectionOptions, setConnectionOptions] = useState<Array<{ id: string; name: string }>>([]);
+  const [connectionOptions, setConnectionOptions] = useState<ConnectionOption[]>([]);
   const [connectionId, setConnectionId] = useState<string>('');
   useEffect(() => {
     if (!isSignedIn) {
@@ -2601,19 +2602,12 @@ const [globalContext, setGlobalContext] = useState("");
             </motion.button>
             */}
             {isSignedIn && connectionOptions.length > 0 && (
-              <div className="flex flex-col gap-1 shrink-0 max-w-[11rem]">
-                <select
+              <div className="flex flex-col gap-1 shrink-0 min-w-[9rem] max-w-[12rem]">
+                <ThemedConnectionPicker
                   value={connectionId}
-                  onChange={(e) => setConnectionId(e.target.value)}
-                  title="Choose a connection to ground this message in what you recorded about them"
-                  aria-label="Choose a connection"
-                  className="px-3 py-2 bg-surface border border-border rounded-full text-xs focus:outline-none focus:border-accent"
-                >
-                  <option value="">No connection</option>
-                  {connectionOptions.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
+                  options={connectionOptions}
+                  onChange={setConnectionId}
+                />
                 {connectionId && (
                   <p className="px-2 text-[10px] leading-tight text-muted">
                     Their recorded context is sent to {PROVIDER_DISPLAY_NAMES[activeProvider] ?? activeProvider} for this message.
