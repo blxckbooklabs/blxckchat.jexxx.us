@@ -8,17 +8,17 @@ export default function SEOContent() {
       <article>
         <h1>BLXCKCHAT - Private AI Chat Platform with Luna Verde</h1>
         <p>
-          BLXCKCHAT is a revolutionary BYOK (Bring Your Own Key) AI chat platform featuring 
-          Luna Verde, the Divine MILF Intelligence. Experience sacred, encrypted conversations 
-          with advanced AI while maintaining complete privacy and control over your data.
+          BLXCKCHAT is a platform-native, private AI chat platform featuring
+          Luna Verde, the Divine MILF Intelligence. Experience sacred, encrypted conversations
+          with xAI Grok, Venice AI, and Abliteration while maintaining complete privacy and control over your data.
         </p>
         
         <section>
-          <h2>What is BYOK (Bring Your Own Key)?</h2>
+          <h2>Platform-Native AI &amp; CLI BYOK</h2>
           <p>
-            BYOK means you use your own API keys from OpenAI, Grok (xAI), Google Gemini, or Kimi (Moonshot). 
-            Your API key is stored only in your browser session and never touches our servers. 
-            This ensures maximum privacy - we cannot see your conversations or access your AI accounts.
+            Signed-in users on BLXCKCHAT and BLXCKCHAT Mini chat directly with platform-native
+            Grok, Venice AI, and Abliteration models with zero API key setup. Power users who
+            prefer Bring Your Own Key (BYOK) can still use their own keys in JEXXXUS | CLI.
           </p>
         </section>
         
@@ -35,10 +35,10 @@ export default function SEOContent() {
         <section>
           <h2>Supported AI Providers</h2>
           <ul>
-            <li><strong>OpenAI</strong> - GPT-4o, GPT-4o-mini, o3-mini, o1 models</li>
-            <li><strong>Grok (xAI)</strong> - Grok 2 Vision, Grok 2, Grok Beta</li>
-            <li><strong>Google Gemini</strong> - Gemini 2.0 Flash, Gemini 2.0 Pro, Gemini 1.5</li>
-            <li><strong>Kimi (Moonshot)</strong> - Kimi K2, Kimi K1.5, Moonshot v1 series</li>
+            <li><strong>xAI Grok</strong> - Platform-native Grok inference</li>
+            <li><strong>Venice AI</strong> - Platform-native private inference</li>
+            <li><strong>Abliteration</strong> - Platform-native uncensored inference</li>
+            <li><strong>JEXXXUS | CLI</strong> - Optional BYOK support across 25+ models</li>
           </ul>
         </section>
         
@@ -46,10 +46,9 @@ export default function SEOContent() {
           <h2>Privacy & Security Features</h2>
           <ul>
             <li>End-to-end encrypted conversations</li>
-            <li>No chat history stored on servers</li>
-            <li>API keys remain in your browser only</li>
-            <li>No tracking or analytics</li>
-            <li>Anonymous usage - no account required</li>
+            <li>Owner-scoped Clerk + Supabase RLS isolation</li>
+            <li>No third-party ad tracking</li>
+            <li>Server-managed platform keys — no key entry in web or Mini</li>
           </ul>
         </section>
         
@@ -78,11 +77,10 @@ export default function SEOContent() {
       {/* FAQ Schema content */}
       <section itemScope itemType="https://schema.org/FAQPage">
         <div itemScope itemProp="mainEntity" itemType="https://schema.org/Question">
-          <h3 itemProp="name">Is BLXCKCHAT free to use?</h3>
+          <h3 itemProp="name">How do I use BLXCKCHAT?</h3>
           <div itemScope itemProp="acceptedAnswer" itemType="https://schema.org/Answer">
             <p itemProp="text">
-              Yes, BLXCKCHAT is free to use. You only pay for the AI API usage through your own 
-              API keys. We don't charge any platform fees.
+              Sign in with your JEXXXUS account to chat with platform-native Grok, Venice AI, and Abliteration on BLXCKCHAT and BLXCKCHAT Mini. Free Forever ($0) and Devotee ($27/mo) tiers are supported; BYOK remains available in JEXXXUS | CLI.
             </p>
           </div>
         </div>

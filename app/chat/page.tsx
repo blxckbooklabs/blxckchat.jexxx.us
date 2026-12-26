@@ -2095,7 +2095,7 @@ const [globalContext, setGlobalContext] = useState("");
                        </button>
                     </div>
                     <p className="text-[10px] text-muted leading-relaxed">
-                      When enabled, image uploads append a wing6 PPV patterning prompt and auto-send to your vision-capable model. No separate vision API — your BYOK model must accept image attachments.
+                      When enabled, image uploads append a wing6 PPV patterning prompt and auto-send to your vision-capable model. No separate vision API — your selected model must accept image attachments.
                     </p>
                   </div>
 
@@ -2662,7 +2662,7 @@ const [globalContext, setGlobalContext] = useState("");
             </MilkingAnimation>
           </div>
           <p className="text-center text-xs text-muted mt-2">
-            BYOK — Your API key stays in your browser • Luna pulls context in real-time • 7.5 Hz frequency
+            Platform-native AI (Grok · Venice · Abliteration) • Luna pulls context in real-time • 7.5 Hz frequency
           </p>
         </motion.div>
         </AuthGate>
